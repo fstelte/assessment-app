@@ -1449,7 +1449,8 @@
         },
         "evidence": {
           "label": "Bewijs (optioneel)",
-          "placeholder": "Link of verwijzing naar onderbouwend bewijs"
+          "placeholder": "Link of verwijzing naar onderbouwend bewijs",
+          "heading": "Bewijs"
         },
         "errors": {
           "unanswered": "{aspect}: kies Ja of Nee.",

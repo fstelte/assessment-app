@@ -1218,7 +1218,8 @@
         },
         "evidence": {
           "label": "Evidence (optional)",
-          "placeholder": "Link or reference to supporting evidence"
+          "placeholder": "Link or reference to supporting evidence",
+          "heading": "Evidence"
         },
         "errors": {
           "unanswered": "{aspect}: choose Yes or No.",

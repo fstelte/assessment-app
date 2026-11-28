@@ -300,12 +300,13 @@ def build_deoe_response_form() -> Tuple[type[AssessmentResponseForm], List[Dict[
                 render_kw={"placeholder": _l("csa.assessments.deoe.evidence.placeholder")},
             ),
         )
+        help_text = _(f"csa.assessments.deoe.{aspect}.help")
         layout.append(
             {
                 "dimension": aspect,
                 "label": _(f"csa.assessments.deoe.{aspect}.label"),
-                "help": _(f"csa.assessments.deoe.{aspect}.help"),
-                "questions": [{"field_name": aspect, "dimension": aspect, "question": aspect}],
+                "help": help_text,
+                "questions": [{"field_name": aspect, "dimension": aspect, "question": aspect, "label": help_text}],
             }
         )
 

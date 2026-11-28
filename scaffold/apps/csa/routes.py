@@ -614,8 +614,11 @@ def export_assessment(assessment_id: int):
     }
 
     sections: list[dict[str, object]] = []
-    question_set = assessment.template.question_set or {}
-    localised_sections = localise_question_set(question_set)
+    is_deoe = assessment.mode is AssessmentMode.DEOE
+    if is_deoe:
+        _form_class, localised_sections = build_deoe_response_form()
+    else:
+        localised_sections = localise_question_set(assessment.template.question_set or {})
 
     for section in localised_sections:
         questions = []
@@ -629,6 +632,15 @@ def export_assessment(assessment_id: int):
                     "comment": (response.comment if response else None) or "",
                     "responder": response.responder.full_name if response and response.responder else None,
                     "responded_at": response.responded_at if response else None,
+                    # D/E/OE only; the standard export leaves these empty
+                    "conclusion": (
+                        {True: _("csa.assessments.deoe.answer.yes"), False: _("csa.assessments.deoe.answer.no")}.get(
+                            response.is_met if response else None, _("csa.assessments.deoe.answer.none")
+                        )
+                        if is_deoe
+                        else None
+                    ),
+                    "evidence": (response.evidence_uri if response else None) if is_deoe else None,
                 }
             )
 

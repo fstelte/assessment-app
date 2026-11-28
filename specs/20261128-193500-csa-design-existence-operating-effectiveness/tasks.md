@@ -211,5 +211,5 @@ Open questions from the design, resolved while planning:
 - [x] Task 3: D/E/OE answer form, saving and detail cards
 - [x] Task 4: Submit check and consistency hint
 - [x] Task 5: Overview Outcome column
-- [ ] Task 6: Export branch
+- [x] Task 6: Export branch
 - [ ] Task 7: Docs, version and release

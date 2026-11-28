@@ -309,3 +309,37 @@ def test_overview_shows_deoe_outcome_and_standard_label(app, client, active_user
     assert '<span class="sr-only">Operating effectiveness: Not answered</span>' in page
     assert "OE –" in page
     assert ">Standard</span>" in page
+
+
+def test_deoe_html_export_lists_aspects_and_answers(app, client, active_user, login):
+    assessment = _deoe_assessment(active_user)
+    _post_deoe(
+        client,
+        assessment.id,
+        "save",
+        {"design": ("yes", "Policy P-12."), "existence": ("no", "Not rolled out to site B.")},
+    )
+    _responses_by_aspect(assessment.id)["design"].evidence_uri = "https://intranet/p-12"
+    db.session.commit()
+
+    response = client.get(f"/csa/assessments/{assessment.id}/export?format=html")
+
+    assert response.status_code == 200
+    page = response.data.decode()
+    for label in ("Design", "Existence (implementation)", "Operating effectiveness"):
+        assert label in page
+    assert "Is the control designed adequately" in page
+    assert "<strong>Conclusion:</strong> Yes" in page
+    assert "<strong>Conclusion:</strong> No" in page
+    assert "<strong>Conclusion:</strong> Not answered" in page
+    assert "Policy P-12." in page and "Not rolled out to site B." in page
+    assert "<strong>Evidence:</strong> https://intranet/p-12" in page
+
+
+def test_standard_html_export_has_no_conclusion_lines(app, client, active_user, login):
+    _ensure_template()
+    assessment = _create_assessment_for_user(active_user)
+
+    page = client.get(f"/csa/assessments/{assessment.id}/export?format=html").data.decode()
+
+    assert "<strong>Conclusion:</strong>" not in page
