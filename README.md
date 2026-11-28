@@ -10,6 +10,7 @@ Unified scaffold that layers the existing `bia_app` and `csa_app` domains into a
 - Bootstrap dark-mode layout, navigation partials, and reusable components.
 - Accessible, CSS-only form tooltips via a shared macro and `tooltip-wrapper` utility classes.
 - BIA component workflows capture environment-specific authentication methods, surface them in the UI, and provide exportable CSV/SQL payloads for audit teams.
+- Control Self Assessment (CSA) with two methods: the standard green/amber/red questionnaire, or a yes/no conclusion on Design, Existence and Operating Effectiveness.
 - Risk assessment workspace with dashboard cards, CSA-linked mitigation plans, and configurable severity thresholds.
 - CMMI Maturity Assessment module for scoring controls against standard maturity levels (Initial to Optimizing) with evidence tracking.
 - DPIA / FRIA module linked to BIA components with editable risk registers, mitigating measures, colored risk severity badges, and a four-state workflow (in progress, in review, finished, abandoned).
@@ -21,6 +22,18 @@ Unified scaffold that layers the existing `bia_app` and `csa_app` domains into a
 - Risk register rows now include likelihood/impact badges that reuse the BIA color palette.
 - Users can edit or delete risks and mitigating measures inline via modal forms.
 - Assessment details include a status selector with colored badges (blue, amber, green, black) that track progress through "In progress", "In review", "Finished", and "Abandoned" states.
+
+## Control Self Assessment
+
+When an assessment is started (`/csa/assessments/start`) or assigned (`/csa/assessments/assign`), you choose its method. The method can't be changed later.
+
+- **Standard (design / operation / monitoring):** guiding questions per dimension, each answered in text and rated green, amber or red. The worst rating per dimension becomes the dimension rating.
+- **Design / Existence / Operating effectiveness (D/E/OE):** one conclusion per aspect, **Yes** or **No**, with a justification and an optional evidence reference.
+  - **Save** always works. **Submit for review** is refused until every aspect has a Yes or No and every No has a justification. The answers are kept when a submit is refused.
+  - If a later aspect is Yes while an earlier one is No (for example Design = No, Existence = Yes), the page shows a hint. It never blocks saving or submitting. Reviewers see it too.
+  - The assessments overview shows the outcome as D / E / OE pills (NL: O / B / W). The HTML/PDF export lists the conclusion, justification and evidence per aspect.
+
+Who can start, assign, review or export assessments is the same for both methods.
 
 ## Risk Assessment Workspace
 

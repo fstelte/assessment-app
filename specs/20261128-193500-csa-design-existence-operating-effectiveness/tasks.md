@@ -1,6 +1,6 @@
 ---
 feature: 20261128-193500-csa-design-existence-operating-effectiveness
-status: planned
+status: implemented
 created: 2026-11-28
 chunk_size: adaptive
 total_tasks: 7
@@ -212,4 +212,4 @@ Open questions from the design, resolved while planning:
 - [x] Task 4: Submit check and consistency hint
 - [x] Task 5: Overview Outcome column
 - [x] Task 6: Export branch
-- [ ] Task 7: Docs, version and release
+- [x] Task 7: Docs, version and release

@@ -22,9 +22,9 @@ The scaffold application consolidates entity models from the legacy `bia_app` an
 
 - `Control`: control catalogue entry (ISO 27002 etc.).
 - `AssessmentTemplate`: question-set JSON for controls with versioning.
-- `Assessment`: lifecycle of a self-assessment including ratings and comments.
+- `Assessment`: lifecycle of a self-assessment including ratings and comments. `mode` (`standard` | `deoe`, default `standard`) is chosen when the assessment is started or assigned and decides how it is answered.
 - `AssessmentAssignment`: many-to-many assignments between assessments and users.
-- `AssessmentResponse`: answers and evidence per dimension.
+- `AssessmentResponse`: answers and evidence per dimension. Standard assessments store a green/amber/red `rating` per question. D/E/OE assessments store one row per aspect (`design`, `existence`, `operating_effectiveness`) with `is_met` (yes/no, NULL = not answered), the justification in `answer_text` and an optional `evidence_uri`.
 - `AuditTrail`: compliance-grade activity log.
 - `AuditLog`: central audit stream capturing admin and system events with actor metadata.
   - Automatic SQLAlchemy listeners record create/update/delete events for configured models (defaults include `User` and `Role`). Override `AUDIT_LOG_MODEL_EVENTS` to adjust tracked fields per model.

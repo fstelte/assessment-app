@@ -1,6 +1,6 @@
 ---
 feature: 20261128-193500-csa-design-existence-operating-effectiveness
-status: planned
+status: implemented
 created: 2026-11-28
 decisions:
   - 20261128-1917-csa-mode-chosen-per-assessment
