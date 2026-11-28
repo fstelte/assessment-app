@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Tuple, cast
 
 from flask_wtf import FlaskForm
-from wtforms import DateField, SelectField, StringField, SubmitField, TextAreaField
+from wtforms import DateField, RadioField, SelectField, StringField, SubmitField, TextAreaField
 from wtforms.validators import DataRequired, Optional
 
 from scaffold.core.i18n import gettext as _, lazy_gettext as _l
@@ -151,6 +151,19 @@ def localise_question_set(question_set: Dict[str, Any]) -> List[Dict[str, Any]]:
     return sections
 
 
+def _mode_field() -> RadioField:
+    """Assessment mode chosen at creation (decision 20261128-1917)."""
+
+    return RadioField(
+        _label("csa.assessments.mode.label"),
+        choices=[
+            ("standard", _l("csa.assessments.mode.standard.label")),
+            ("deoe", _l("csa.assessments.mode.deoe.label")),
+        ],
+        default="standard",
+    )
+
+
 class AssessmentStartForm(FlaskForm):
     """Start a self-assessment from an active template."""
 
@@ -159,6 +172,7 @@ class AssessmentStartForm(FlaskForm):
         coerce=int,
         validators=[DataRequired(message=_message("csa.assessments.start.fields.template.required"))],
     )
+    mode = _mode_field()
     submit = SubmitField(_label("csa.assessments.start.submit"))
 
 
@@ -180,6 +194,7 @@ class AssessmentAssignForm(FlaskForm):
         validators=[Optional()],
         format="%Y-%m-%d",
     )
+    mode = _mode_field()
     submit = SubmitField(_label("csa.assessments.assign.submit"))
 
 

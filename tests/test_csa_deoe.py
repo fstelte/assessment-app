@@ -15,7 +15,9 @@ from scaffold.apps.csa.models import (
 )
 from scaffold.extensions import db
 
-from .test_csa_authorization import _create_assessment_for_user, _ensure_template
+from scaffold.apps.identity.models import ROLE_ASSESSMENT_MANAGER, ensure_default_roles
+
+from .test_csa_authorization import _create_assessment_for_user, _ensure_role, _ensure_template
 
 
 def test_new_assessment_defaults_to_standard_mode(app, active_user):
@@ -61,3 +63,43 @@ def test_deoe_response_round_trips_is_met(app, active_user, is_met):
     stored = db.session.get(Assessment, assessment.id)
     assert stored.mode is AssessmentMode.DEOE
     assert {r.dimension.value: r.is_met for r in stored.responses} == {a: is_met for a in DEOE_ASPECTS}
+
+
+def test_start_form_offers_both_modes(app, client, login):
+    _ensure_template()
+
+    response = client.get("/csa/assessments/start")
+
+    assert response.status_code == 200
+    assert b'value="standard"' in response.data and b'value="deoe"' in response.data
+    assert b"Design / Existence / Operating effectiveness" in response.data
+
+
+@pytest.mark.parametrize(
+    ("posted", "expected"),
+    [({"mode": "deoe"}, AssessmentMode.DEOE), ({"mode": "standard"}, AssessmentMode.STANDARD), ({}, AssessmentMode.STANDARD)],
+)
+def test_start_stores_chosen_mode(app, client, login, posted, expected):
+    _ensure_template()
+    template = AssessmentTemplate.query.first()
+
+    response = client.post("/csa/assessments/start", data={"template_id": template.id, **posted})
+
+    assert response.status_code == 302
+    assert Assessment.query.one().mode is expected
+
+
+def test_assign_stores_chosen_mode(app, client, active_user, login):
+    ensure_default_roles()
+    active_user.roles.append(_ensure_role(ROLE_ASSESSMENT_MANAGER, "Assessment manager"))
+    _ensure_template()
+    db.session.commit()
+    template = AssessmentTemplate.query.first()
+
+    response = client.post(
+        "/csa/assessments/assign",
+        data={"template_id": template.id, "assignee_id": active_user.id, "mode": "deoe"},
+    )
+
+    assert response.status_code == 302
+    assert Assessment.query.one().mode is AssessmentMode.DEOE

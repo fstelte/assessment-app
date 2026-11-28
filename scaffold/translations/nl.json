@@ -1405,6 +1405,17 @@
         "section": "Sectie",
         "template_name": "Sjabloon",
         "template_version": "Sjabloonversie"
+      },
+      "mode": {
+        "label": "Beoordelingsmethode",
+        "standard": {
+          "label": "Standaard (opzet / werking / monitoring)",
+          "description": "Beantwoord richtvragen per dimensie en beoordeel elke vraag als groen, oranje of rood."
+        },
+        "deoe": {
+          "label": "Opzet / Bestaan / Werking",
+          "description": "Beoordeel opzet, bestaan (implementatie) en werking met ja of nee, elk met een onderbouwing."
+        }
       }
     },
     "export": {

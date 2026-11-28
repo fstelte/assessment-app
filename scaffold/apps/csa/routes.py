@@ -45,6 +45,7 @@ from .models import (
     Assessment,
     AssessmentAssignment,
     AssessmentDimension,
+    AssessmentMode,
     AssessmentResponse,
     AssessmentResult,
     AssessmentStatus,
@@ -267,6 +268,7 @@ def start_assessment():
             assessment = Assessment()
             assessment.template = template
             assessment.created_by = current_user
+            assessment.mode = AssessmentMode(form.mode.data)
             assessment.mark_started()
 
             assignment = AssessmentAssignment()
@@ -331,6 +333,7 @@ def assign_assessment():
             assessment.template = template
             assessment.created_by = current_user
             assessment.due_date = form.due_date.data
+            assessment.mode = AssessmentMode(form.mode.data)
 
             assignment = AssessmentAssignment()
             assignment.assessment = assessment

@@ -1174,6 +1174,17 @@
           "label": "Note:",
           "body": "This document is a static snapshot of the assessment detail view."
         }
+      },
+      "mode": {
+        "label": "Assessment method",
+        "standard": {
+          "label": "Standard (design / operation / monitoring)",
+          "description": "Answer guiding questions per dimension and rate each one green, amber or red."
+        },
+        "deoe": {
+          "label": "Design / Existence / Operating effectiveness",
+          "description": "Mark design, existence (implementation) and operating effectiveness as yes or no, each with a justification."
+        }
       }
     },
     "admin": {
