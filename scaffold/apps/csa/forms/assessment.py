@@ -5,10 +5,12 @@ from __future__ import annotations
 from typing import Any, Dict, List, Tuple, cast
 
 from flask_wtf import FlaskForm
-from wtforms import DateField, SelectField, StringField, SubmitField, TextAreaField
-from wtforms.validators import DataRequired, Optional
+from wtforms import DateField, RadioField, SelectField, StringField, SubmitField, TextAreaField
+from wtforms.validators import DataRequired, Length, Optional
 
 from scaffold.core.i18n import gettext as _, lazy_gettext as _l
+
+from ..models import DEOE_ASPECTS
 
 
 DIMENSION_LABEL_KEYS: Dict[str, str] = {
@@ -151,6 +153,19 @@ def localise_question_set(question_set: Dict[str, Any]) -> List[Dict[str, Any]]:
     return sections
 
 
+def _mode_field() -> RadioField:
+    """Assessment mode chosen at creation (decision 20261128-1917)."""
+
+    return RadioField(
+        _label("csa.assessments.mode.label"),
+        choices=[
+            ("standard", _l("csa.assessments.mode.standard.label")),
+            ("deoe", _l("csa.assessments.mode.deoe.label")),
+        ],
+        default="standard",
+    )
+
+
 class AssessmentStartForm(FlaskForm):
     """Start a self-assessment from an active template."""
 
@@ -159,6 +174,7 @@ class AssessmentStartForm(FlaskForm):
         coerce=int,
         validators=[DataRequired(message=_message("csa.assessments.start.fields.template.required"))],
     )
+    mode = _mode_field()
     submit = SubmitField(_label("csa.assessments.start.submit"))
 
 
@@ -180,6 +196,7 @@ class AssessmentAssignForm(FlaskForm):
         validators=[Optional()],
         format="%Y-%m-%d",
     )
+    mode = _mode_field()
     submit = SubmitField(_label("csa.assessments.assign.submit"))
 
 
@@ -239,3 +256,58 @@ def build_assessment_response_form(question_set: Dict[str, Any]) -> Tuple[type[A
             setattr(DynamicAssessmentResponseForm, f"{question['field_name']}_rating", rating_field)
 
     return DynamicAssessmentResponseForm, layout
+
+
+def build_deoe_response_form() -> Tuple[type[AssessmentResponseForm], List[Dict[str, Any]]]:
+    """Response form for the Design / Existence / Operating Effectiveness mode.
+
+    The layout has the same shape as ``build_assessment_response_form``: one
+    section per aspect with one "question" whose text field holds the
+    justification. ``view_assessment`` therefore saves, preloads and locks the
+    justification through its existing loops, and handles the extra
+    ``{aspect}_is_met`` and ``{aspect}_evidence`` fields next to them
+    (decisions 20261128-1918, 20261128-1925).
+    """
+
+    class DeoeAssessmentResponseForm(AssessmentResponseForm):  # type: ignore[misc]
+        pass
+
+    layout: List[Dict[str, Any]] = []
+    for aspect in DEOE_ASPECTS:
+        setattr(
+            DeoeAssessmentResponseForm,
+            aspect,
+            TextAreaField(
+                _l("csa.assessments.deoe.justification.label"),
+                render_kw={"rows": 3, "placeholder": _l("csa.assessments.deoe.justification.placeholder")},
+            ),
+        )
+        setattr(
+            DeoeAssessmentResponseForm,
+            f"{aspect}_is_met",
+            RadioField(
+                _l("csa.assessments.deoe.answer.label"),
+                choices=[("yes", _l("csa.assessments.deoe.answer.yes")), ("no", _l("csa.assessments.deoe.answer.no"))],
+                validators=[Optional()],
+            ),
+        )
+        setattr(
+            DeoeAssessmentResponseForm,
+            f"{aspect}_evidence",
+            StringField(
+                _l("csa.assessments.deoe.evidence.label"),
+                validators=[Optional(), Length(max=255)],
+                render_kw={"placeholder": _l("csa.assessments.deoe.evidence.placeholder")},
+            ),
+        )
+        help_text = _(f"csa.assessments.deoe.{aspect}.help")
+        layout.append(
+            {
+                "dimension": aspect,
+                "label": _(f"csa.assessments.deoe.{aspect}.label"),
+                "help": help_text,
+                "questions": [{"field_name": aspect, "dimension": aspect, "question": aspect, "label": help_text}],
+            }
+        )
+
+    return DeoeAssessmentResponseForm, layout

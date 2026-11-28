@@ -84,6 +84,19 @@ class AssessmentDimension(enum.Enum):
     DESIGN = "design"
     OPERATION = "operation"
     MONITORING_IMPROVEMENT = "monitoring_improvement"
+    EXISTENCE = "existence"
+    OPERATING_EFFECTIVENESS = "operating_effectiveness"
+
+
+class AssessmentMode(enum.Enum):
+    """How an assessment is answered (decision 20261128-1917)."""
+
+    STANDARD = "standard"  # design / operation / monitoring, green/amber/red per question
+    DEOE = "deoe"  # design / existence / operating effectiveness, yes/no per aspect
+
+
+# Aspect order for the D/E/OE mode; each key is also an AssessmentDimension value.
+DEOE_ASPECTS: tuple[str, ...] = ("design", "existence", "operating_effectiveness")
 
 
 class Assessment(TimestampMixin, db.Model):
@@ -99,6 +112,12 @@ class Assessment(TimestampMixin, db.Model):
     )
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
     status = db.Column(EnumValueType(AssessmentStatus, name="csa_assessment_status"), default=AssessmentStatus.ASSIGNED, nullable=False)
+    mode = db.Column(
+        EnumValueType(AssessmentMode, name="csa_assessment_mode"),
+        default=AssessmentMode.STANDARD,
+        server_default=AssessmentMode.STANDARD.value,
+        nullable=False,
+    )
     due_date = db.Column(db.Date)
     started_at = db.Column(db.DateTime(timezone=True))
     submitted_at = db.Column(db.DateTime(timezone=True))
@@ -195,6 +214,7 @@ class AssessmentResponse(TimestampMixin, db.Model):
     answer_text = db.Column(db.Text)
     rating = db.Column(EnumValueType(AssessmentResult, name="csa_assessment_result"))
     evidence_uri = db.Column(db.String(255))
+    is_met = db.Column(db.Boolean, nullable=True)  # D/E/OE yes/no; NULL = not answered
     comment = db.Column(db.Text)
     responder_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
     responded_at = db.Column(db.DateTime(timezone=True), default=utc_now)

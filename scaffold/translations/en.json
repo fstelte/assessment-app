@@ -983,7 +983,8 @@
       "unknown_review_action": "Unknown review action.",
       "catalog_missing": "Built-in control catalogue not found on the server.",
       "import_result": "Import completed. Created: {created}, updated: {updated}.",
-      "json_error": "Unable to read JSON: {error}"
+      "json_error": "Unable to read JSON: {error}",
+      "deoe_submit_blocked": "Not submitted. {problems} Your answers have been saved."
     },
     "dashboard": {
       "title": "CSA Dashboard",
@@ -1083,7 +1084,8 @@
           "primary_owner": "Primary owner",
           "status": "Status",
           "last_update": "Last update",
-          "actions": "Actions"
+          "actions": "Actions",
+          "outcome": "Outcome"
         },
         "empty": "No assessments available yet."
       },
@@ -1174,6 +1176,56 @@
           "label": "Note:",
           "body": "This document is a static snapshot of the assessment detail view."
         }
+      },
+      "mode": {
+        "label": "Assessment method",
+        "standard": {
+          "label": "Standard (design / operation / monitoring)",
+          "description": "Answer guiding questions per dimension and rate each one green, amber or red.",
+          "short": "Standard"
+        },
+        "deoe": {
+          "label": "Design / Existence / Operating effectiveness",
+          "description": "Mark design, existence (implementation) and operating effectiveness as yes or no, each with a justification."
+        }
+      },
+      "deoe": {
+        "title": "Conclusion per aspect",
+        "design": {
+          "label": "Design",
+          "help": "Is the control designed adequately to mitigate the risk it addresses?",
+          "short": "D"
+        },
+        "existence": {
+          "label": "Existence (implementation)",
+          "help": "Has the control been implemented as designed, at a point in time?",
+          "short": "E"
+        },
+        "operating_effectiveness": {
+          "label": "Operating effectiveness",
+          "help": "Has the control operated effectively throughout the assessment period?",
+          "short": "OE"
+        },
+        "answer": {
+          "label": "Conclusion",
+          "yes": "Yes",
+          "no": "No",
+          "none": "Not answered"
+        },
+        "justification": {
+          "label": "Justification",
+          "placeholder": "Explain your conclusion. Required when the answer is No."
+        },
+        "evidence": {
+          "label": "Evidence (optional)",
+          "placeholder": "Link or reference to supporting evidence",
+          "heading": "Evidence"
+        },
+        "errors": {
+          "unanswered": "{aspect}: choose Yes or No.",
+          "justification_required": "{aspect}: add a justification for No."
+        },
+        "consistency_hint": "Check the conclusions: a later aspect is Yes while an earlier aspect is No. A control that is not adequately designed or not implemented usually cannot operate effectively. Explain the combination in the justification."
       }
     },
     "admin": {

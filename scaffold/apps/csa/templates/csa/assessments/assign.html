@@ -33,6 +33,23 @@
         {% endfor %}
         <div class="text-xs text-[var(--color-muted)] mt-1">{{ _('csa.assessments.assign.fields.due_date.help') }}</div>
       </div>
+      <fieldset class="mb-3">
+        <legend class="block text-sm mb-1.5">{{ _('csa.assessments.mode.label') }}</legend>
+        <div class="space-y-2">
+          {% for option in form.mode %}
+            <label for="{{ option.id }}" class="flex items-start gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 cursor-pointer has-[:checked]:border-primary-500 has-[:checked]:ring-1 has-[:checked]:ring-primary-500/30">
+              {{ option(class="mt-1 accent-primary-600") }}
+              <span>
+                <span class="block text-sm text-[var(--color-text)]">{{ option.label.text }}</span>
+                <span class="block text-xs text-[var(--color-muted)]">{{ _('csa.assessments.mode.' ~ option.data ~ '.description') }}</span>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+        {% for error in form.mode.errors %}
+          <div class="text-red-400 text-xs mt-1 block">{{ error }}</div>
+        {% endfor %}
+      </fieldset>
       <div class="text-right">
         {{ form.submit(class="inline-flex items-center justify-center font-medium rounded-md px-4 py-2 text-sm transition-colors border border-transparent bg-primary-600 text-white hover:bg-primary-700") }}
       </div>

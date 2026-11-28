@@ -39,6 +39,7 @@
                   <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wide">{{ _('csa.assessments.overview.table.template') }}</th>
                   <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wide">{{ _('csa.assessments.overview.table.primary_owner') }}</th>
                   <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wide">{{ _('csa.assessments.overview.table.status') }}</th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wide">{{ _('csa.assessments.overview.table.outcome') }}</th>
                   <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wide">{{ _('csa.assessments.overview.table.last_update') }}</th>
                   <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wide">{{ _('csa.assessments.overview.table.actions') }}</th>
                 </tr>
@@ -80,6 +81,23 @@
                       {% set label = status_labels.get(assessment.status, assessment.status.value.replace('_', ' ')|title) %}
                       {% set badge = badge_classes.get(assessment.status, 'bg-slate-500/30 text-slate-200') %}
                       <span class="inline-flex items-center text-xs font-semibold uppercase tracking-wide rounded-full px-3 py-0.5 {{ badge }}">{{ label }}</span>
+                    </td>
+                    <td class="px-4 py-3">
+                      {% set outcome = deoe_outcomes.get(assessment.id) %}
+                      {% if outcome %}
+                        <div class="inline-flex flex-wrap gap-1">
+                          {% for aspect, is_met in outcome.items() %}
+                            {% set answer = _('csa.assessments.deoe.answer.yes') if is_met is true else (_('csa.assessments.deoe.answer.no') if is_met is false else _('csa.assessments.deoe.answer.none')) %}
+                            {% set aspect_label = _('csa.assessments.deoe.' ~ aspect ~ '.label') %}
+                            <span title="{{ aspect_label }}: {{ answer }}" class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold {{ 'bg-emerald-500/30 text-emerald-200' if is_met is true else ('bg-red-500/30 text-red-200' if is_met is false else 'bg-slate-500/30 text-slate-300') }}">
+                              <span aria-hidden="true">{{ _('csa.assessments.deoe.' ~ aspect ~ '.short') }} {{ '✓' if is_met is true else ('✗' if is_met is false else '–') }}</span>
+                              <span class="sr-only">{{ aspect_label }}: {{ answer }}</span>
+                            </span>
+                          {% endfor %}
+                        </div>
+                      {% else %}
+                        <span class="text-[var(--color-muted)] text-xs">{{ _('csa.assessments.mode.standard.short') }}</span>
+                      {% endif %}
                     </td>
                     <td class="px-4 py-3 text-[var(--color-muted)] text-sm">{{ assessment.updated_at or assessment.created_at or _('csa.common.unknown') }}</td>
                     <td class="px-4 py-3 text-right">

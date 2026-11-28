@@ -39,17 +39,20 @@ from .forms import (
     AssessmentReviewForm,
     AssessmentStartForm,
     build_assessment_response_form,
+    build_deoe_response_form,
     localise_question_set,
 )
 from .models import (
     Assessment,
     AssessmentAssignment,
     AssessmentDimension,
+    AssessmentMode,
     AssessmentResponse,
     AssessmentResult,
     AssessmentStatus,
     AssessmentTemplate,
     Control,
+    DEOE_ASPECTS,
 )
 
 
@@ -130,6 +133,27 @@ def _slugify_filename(value: str) -> str:
 def _require_assignment_permission() -> None:
     if not _has_assessment_management_role():
         abort(403)
+
+
+def _deoe_submit_errors(answers: dict[str, AssessmentResponse | None]) -> list[str]:
+    """Reasons a D/E/OE assessment cannot be submitted yet (decision 20261128-1930)."""
+
+    errors: list[str] = []
+    for aspect in DEOE_ASPECTS:
+        response = answers.get(aspect)
+        label = _(f"csa.assessments.deoe.{aspect}.label")
+        if response is None or response.is_met is None:
+            errors.append(_("csa.assessments.deoe.errors.unanswered", aspect=label))
+        elif response.is_met is False and not response.answer_text:
+            errors.append(_("csa.assessments.deoe.errors.justification_required", aspect=label))
+    return errors
+
+
+def _deoe_consistency_hint(answers: dict[str, AssessmentResponse | None]) -> bool:
+    """True when a later aspect is "yes" while an earlier one is "no" (decision 20261128-1926)."""
+
+    is_met = [answers[a].is_met if answers.get(a) else None for a in DEOE_ASPECTS]
+    return any(earlier is False and later is True for i, earlier in enumerate(is_met) for later in is_met[i + 1 :])
 
 
 def _user_can_access(assessment: Assessment) -> bool:
@@ -267,6 +291,7 @@ def start_assessment():
             assessment = Assessment()
             assessment.template = template
             assessment.created_by = current_user
+            assessment.mode = AssessmentMode(form.mode.data)
             assessment.mark_started()
 
             assignment = AssessmentAssignment()
@@ -331,6 +356,7 @@ def assign_assessment():
             assessment.template = template
             assessment.created_by = current_user
             assessment.due_date = form.due_date.data
+            assessment.mode = AssessmentMode(form.mode.data)
 
             assignment = AssessmentAssignment()
             assignment.assessment = assessment
@@ -368,16 +394,27 @@ def overview_assessments():
             selectinload(Assessment.template).selectinload(AssessmentTemplate.control),
             selectinload(Assessment.assignments).selectinload(AssessmentAssignment.assignee),
             selectinload(Assessment.created_by),
+            selectinload(Assessment.responses),
         )
         .order_by(Assessment.updated_at.desc())
         .all()
     )
 
     timeline = _group_assessments_by_period(records)
+    # {assessment_id: {aspect: True | False | None}} for the Outcome column (decision 20261128-1935)
+    deoe_outcomes = {
+        record.id: {
+            aspect: next((r.is_met for r in record.responses if r.dimension.value == aspect), None)
+            for aspect in DEOE_ASPECTS
+        }
+        for record in records
+        if record.mode is AssessmentMode.DEOE
+    }
 
     return render_template(
         "csa/assessments/overview.html",
         year_groups=timeline,
+        deoe_outcomes=deoe_outcomes,
         status_labels=_status_labels(),
         badge_classes=STATUS_BADGE_CLASSES,
     )
@@ -390,8 +427,10 @@ def view_assessment(assessment_id: int):
     if not _user_can_access(assessment) and not _has_assessment_management_role():
         abort(403)
 
-    question_set = assessment.template.question_set or {}
-    form_class, layout = build_assessment_response_form(question_set)
+    if assessment.mode is AssessmentMode.DEOE:
+        form_class, layout = build_deoe_response_form()
+    else:
+        form_class, layout = build_assessment_response_form(assessment.template.question_set or {})
     response_form = form_class()
 
     review_allowed = _has_assessment_management_role()
@@ -441,6 +480,12 @@ def view_assessment(assessment_id: int):
                     rating_val = (rating_field.data or "").strip() or None
                     response.rating = AssessmentResult(rating_val) if rating_val else None
 
+                is_met_field = getattr(response_form, f"{question['field_name']}_is_met", None)
+                if is_met_field is not None:  # D/E/OE mode
+                    response.is_met = {"yes": True, "no": False}.get(is_met_field.data)
+                    evidence_field = getattr(response_form, f"{question['field_name']}_evidence")
+                    response.evidence_uri = (evidence_field.data or "").strip() or None
+
         # Auto-calculate per-dimension ratings from question ratings
         for section in layout:
             dimension = section["dimension"]
@@ -458,6 +503,13 @@ def view_assessment(assessment_id: int):
                 else:
                     dim_result = AssessmentResult.GREEN
                 setattr(assessment, f"{dimension}_rating", dim_result)
+
+        if submit_action == "review" and assessment.mode is AssessmentMode.DEOE:
+            errors = _deoe_submit_errors({a: existing_responses.get((a, a)) for a in DEOE_ASPECTS})
+            if errors:
+                db.session.commit()  # keep what was entered; only the submit is refused
+                flash(_("csa.flash.deoe_submit_blocked", problems=" ".join(errors)), "warning")
+                return redirect(url_for("csa.view_assessment", assessment_id=assessment.id))
 
         if submit_action == "review":
             assessment.mark_submitted()
@@ -502,6 +554,10 @@ def view_assessment(assessment_id: int):
                     rating_field = getattr(response_form, f"{question['field_name']}_rating", None)
                     if rating_field is not None and existing.rating is not None:
                         rating_field.data = existing.rating.value
+                    is_met_field = getattr(response_form, f"{question['field_name']}_is_met", None)
+                    if is_met_field is not None:  # D/E/OE mode
+                        is_met_field.data = {True: "yes", False: "no"}.get(existing.is_met)
+                        getattr(response_form, f"{question['field_name']}_evidence").data = existing.evidence_uri or ""
 
     if not can_edit:
         for section in layout:
@@ -532,6 +588,8 @@ def view_assessment(assessment_id: int):
         review_allowed=review_allowed,
         status_label=status_label,
         badge_class=STATUS_BADGE_CLASSES.get(assessment.status, "secondary"),
+        deoe_hint=assessment.mode is AssessmentMode.DEOE
+        and _deoe_consistency_hint({a: existing_responses.get((a, a)) for a in DEOE_ASPECTS}),
     )
 
 
@@ -556,8 +614,11 @@ def export_assessment(assessment_id: int):
     }
 
     sections: list[dict[str, object]] = []
-    question_set = assessment.template.question_set or {}
-    localised_sections = localise_question_set(question_set)
+    is_deoe = assessment.mode is AssessmentMode.DEOE
+    if is_deoe:
+        _form_class, localised_sections = build_deoe_response_form()
+    else:
+        localised_sections = localise_question_set(assessment.template.question_set or {})
 
     for section in localised_sections:
         questions = []
@@ -571,6 +632,15 @@ def export_assessment(assessment_id: int):
                     "comment": (response.comment if response else None) or "",
                     "responder": response.responder.full_name if response and response.responder else None,
                     "responded_at": response.responded_at if response else None,
+                    # D/E/OE only; the standard export leaves these empty
+                    "conclusion": (
+                        {True: _("csa.assessments.deoe.answer.yes"), False: _("csa.assessments.deoe.answer.no")}.get(
+                            response.is_met if response else None, _("csa.assessments.deoe.answer.none")
+                        )
+                        if is_deoe
+                        else None
+                    ),
+                    "evidence": (response.evidence_uri if response else None) if is_deoe else None,
                 }
             )
 

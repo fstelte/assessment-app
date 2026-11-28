@@ -107,9 +107,15 @@
                     {% for question in section.questions %}
                       <div class="mb-4">
                         <h3 class="text-sm font-semibold mb-1">{{ question.question }}</h3>
+                        {% if question.conclusion %}
+                          <div class="mb-1"><strong>{{ _('csa.assessments.deoe.answer.label') }}:</strong> {{ question.conclusion }}</div>
+                        {% endif %}
                         <div class="answer-box p-3 border border-[var(--color-border)] rounded {% if theme == 'dark' %}bg-slate-800 text-slate-100{% else %}bg-slate-50{% endif %}">
                           {{ question.answer or _('csa.assessments.export.qa.no_answer') }}
                         </div>
+                        {% if question.evidence %}
+                          <div class="mt-2"><strong>{{ _('csa.assessments.deoe.evidence.heading') }}:</strong> {{ question.evidence }}</div>
+                        {% endif %}
                         {% if question.comment %}
                           <div class="mt-2">
                             <strong>{{ _('csa.assessments.export.qa.comment_label') }}</strong> {{ question.comment }}
