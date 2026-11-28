@@ -1185,6 +1185,34 @@
           "label": "Design / Existence / Operating effectiveness",
           "description": "Mark design, existence (implementation) and operating effectiveness as yes or no, each with a justification."
         }
+      },
+      "deoe": {
+        "title": "Conclusion per aspect",
+        "design": {
+          "label": "Design",
+          "help": "Is the control designed adequately to mitigate the risk it addresses?"
+        },
+        "existence": {
+          "label": "Existence (implementation)",
+          "help": "Has the control been implemented as designed, at a point in time?"
+        },
+        "operating_effectiveness": {
+          "label": "Operating effectiveness",
+          "help": "Has the control operated effectively throughout the assessment period?"
+        },
+        "answer": {
+          "label": "Conclusion",
+          "yes": "Yes",
+          "no": "No"
+        },
+        "justification": {
+          "label": "Justification",
+          "placeholder": "Explain your conclusion. Required when the answer is No."
+        },
+        "evidence": {
+          "label": "Evidence (optional)",
+          "placeholder": "Link or reference to supporting evidence"
+        }
       }
     },
     "admin": {

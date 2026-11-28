@@ -50,13 +50,52 @@
         </div>
       </div>
     {% endif %}
-    <h2 class="text-lg font-semibold mb-3">{{ _('csa.assessments.detail.questions.title') }}</h2>
+    {% set is_deoe = assessment.mode.value == 'deoe' %}
+    <h2 class="text-lg font-semibold mb-3">{{ _('csa.assessments.deoe.title') if is_deoe else _('csa.assessments.detail.questions.title') }}</h2>
     {% if has_questions %}
       {% if not can_edit %}
         <div class="rounded-xl px-4 py-3 text-sm border bg-blue-500/10 border-blue-400/40 text-blue-200">{{ _('csa.assessments.detail.locked') }}</div>
       {% endif %}
       <form method="post">
         {{ form.hidden_tag() }}
+        {% if is_deoe %}
+          {% for section in layout %}
+            {% set aspect = section.dimension %}
+            {% set justification = form[aspect] %}
+            {% set is_met = form[aspect ~ '_is_met'] %}
+            {% set evidence = form[aspect ~ '_evidence'] %}
+            <div class="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl shadow-card mb-3">
+              <div class="px-5 py-4 border-b border-[var(--color-border)]">
+                <div class="font-semibold">{{ section.label }}</div>
+                <p class="text-sm text-[var(--color-muted)] mt-1 mb-0">{{ section.help }}</p>
+              </div>
+              <div class="px-5 py-4 space-y-3">
+                <fieldset>
+                  <legend class="block text-sm mb-1.5 font-semibold">{{ is_met.label.text }}</legend>
+                  <div class="inline-flex rounded-lg border border-[var(--color-border)] overflow-hidden {{ 'opacity-50' if not can_edit else '' }}">
+                    {% for option in is_met %}
+                      <label for="{{ option.id }}" class="flex items-center gap-2 px-4 py-1.5 text-sm cursor-pointer border-[var(--color-border)] {{ 'border-l' if not loop.first else '' }} has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-primary-500 has-[:checked]:text-white {{ 'has-[:checked]:bg-green-600' if option.data == 'yes' else 'has-[:checked]:bg-red-600' }}">
+                        {{ option(class="sr-only", disabled=not can_edit) }}
+                        {{ option.label.text }}
+                      </label>
+                    {% endfor %}
+                  </div>
+                </fieldset>
+                <div>
+                  <label class="block text-sm mb-1.5 font-semibold" for="{{ justification.id }}">{{ justification.label.text }}</label>
+                  {{ justification(class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30") }}
+                </div>
+                <div>
+                  <label class="block text-sm mb-1.5 font-semibold" for="{{ evidence.id }}">{{ evidence.label.text }}</label>
+                  {{ evidence(class="w-full bg-[var(--color-surface)] border rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:ring-2 " ~ ("border-red-400 ring-1 ring-red-400/50" if evidence.errors else "border-[var(--color-border)] focus:border-primary-500 focus:ring-primary-500/30"), disabled=not can_edit, readonly=not can_edit) }}
+                  {% for error in evidence.errors %}
+                    <div class="text-red-400 text-xs mt-1 block">{{ error }}</div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
         {% for section in layout %}
           <div class="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl shadow-card bg-[var(--color-card)] border-[var(--color-border)] mb-3">
             <div class="px-5 py-4 border-b border-[var(--color-border)] border-[var(--color-border)] font-semibold">{{ section.label }}</div>
@@ -87,6 +126,7 @@
             </div>
           </div>
         {% endfor %}
+        {% endif %}
         <div class="flex flex-wrap justify-end gap-3 mt-4">
           {{ form.save(class="inline-flex items-center justify-center font-medium rounded-md px-4 py-2 text-sm transition-colors border border-transparent border-[var(--color-border)] text-[var(--color-text)] hover:bg-white/8", disabled=not can_edit, value=_('csa.assessments.detail.actions.save')) }}
           {{ form.submit_for_review(class="inline-flex items-center justify-center font-medium rounded-md px-4 py-2 text-sm transition-colors border border-transparent bg-primary-600 text-white hover:bg-primary-700", disabled=not can_edit, value=_('csa.assessments.detail.actions.submit_for_review')) }}

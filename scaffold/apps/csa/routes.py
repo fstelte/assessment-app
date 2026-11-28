@@ -39,6 +39,7 @@ from .forms import (
     AssessmentReviewForm,
     AssessmentStartForm,
     build_assessment_response_form,
+    build_deoe_response_form,
     localise_question_set,
 )
 from .models import (
@@ -393,8 +394,10 @@ def view_assessment(assessment_id: int):
     if not _user_can_access(assessment) and not _has_assessment_management_role():
         abort(403)
 
-    question_set = assessment.template.question_set or {}
-    form_class, layout = build_assessment_response_form(question_set)
+    if assessment.mode is AssessmentMode.DEOE:
+        form_class, layout = build_deoe_response_form()
+    else:
+        form_class, layout = build_assessment_response_form(assessment.template.question_set or {})
     response_form = form_class()
 
     review_allowed = _has_assessment_management_role()
@@ -443,6 +446,12 @@ def view_assessment(assessment_id: int):
                 if rating_field is not None:
                     rating_val = (rating_field.data or "").strip() or None
                     response.rating = AssessmentResult(rating_val) if rating_val else None
+
+                is_met_field = getattr(response_form, f"{question['field_name']}_is_met", None)
+                if is_met_field is not None:  # D/E/OE mode
+                    response.is_met = {"yes": True, "no": False}.get(is_met_field.data)
+                    evidence_field = getattr(response_form, f"{question['field_name']}_evidence")
+                    response.evidence_uri = (evidence_field.data or "").strip() or None
 
         # Auto-calculate per-dimension ratings from question ratings
         for section in layout:
@@ -505,6 +514,10 @@ def view_assessment(assessment_id: int):
                     rating_field = getattr(response_form, f"{question['field_name']}_rating", None)
                     if rating_field is not None and existing.rating is not None:
                         rating_field.data = existing.rating.value
+                    is_met_field = getattr(response_form, f"{question['field_name']}_is_met", None)
+                    if is_met_field is not None:  # D/E/OE mode
+                        is_met_field.data = {True: "yes", False: "no"}.get(existing.is_met)
+                        getattr(response_form, f"{question['field_name']}_evidence").data = existing.evidence_uri or ""
 
     if not can_edit:
         for section in layout:

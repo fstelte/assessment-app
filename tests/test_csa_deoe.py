@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 import sqlalchemy as sa
 
@@ -103,3 +105,91 @@ def test_assign_stores_chosen_mode(app, client, active_user, login):
 
     assert response.status_code == 302
     assert Assessment.query.one().mode is AssessmentMode.DEOE
+
+
+def _input_tag(page: bytes, element_id: str) -> str:
+    match = re.search(rf'<input[^>]*id="{element_id}"[^>]*>', page.decode())
+    assert match, element_id
+    return match.group(0)
+
+
+def _deoe_assessment(user) -> Assessment:
+    _ensure_template()
+    assessment = _create_assessment_for_user(user)
+    assessment.mode = AssessmentMode.DEOE
+    db.session.commit()
+    return assessment
+
+
+def _responses_by_aspect(assessment_id: int) -> dict[str, AssessmentResponse]:
+    db.session.expire_all()
+    return {r.dimension.value: r for r in db.session.get(Assessment, assessment_id).responses}
+
+
+def test_deoe_detail_shows_three_aspect_cards(app, client, active_user, login):
+    assessment = _deoe_assessment(active_user)
+
+    response = client.get(f"/csa/assessments/{assessment.id}")
+
+    assert response.status_code == 200
+    for label in (b"Design", b"Existence (implementation)", b"Operating effectiveness"):
+        assert label in response.data
+    for aspect in DEOE_ASPECTS:
+        assert f'name="{aspect}_is_met"'.encode() in response.data
+    assert b'name="design_0_rating"' not in response.data
+
+
+def test_deoe_partial_save_keeps_answers(app, client, active_user, login):
+    assessment = _deoe_assessment(active_user)
+
+    response = client.post(
+        f"/csa/assessments/{assessment.id}",
+        data={
+            "save": "1",
+            "design_is_met": "yes",
+            "design": "Documented in policy P-12.",
+            "design_evidence": "https://intranet/p-12",
+            "existence_is_met": "no",
+        },
+    )
+
+    assert response.status_code == 302
+    stored = _responses_by_aspect(assessment.id)
+    assert (stored["design"].is_met, stored["design"].answer_text, stored["design"].evidence_uri) == (
+        True,
+        "Documented in policy P-12.",
+        "https://intranet/p-12",
+    )
+    assert stored["existence"].is_met is False
+    assert stored["operating_effectiveness"].is_met is None
+    assert all(r.rating is None for r in stored.values())
+    assert db.session.get(Assessment, assessment.id).design_rating is None
+
+    page = client.get(f"/csa/assessments/{assessment.id}").data
+    assert "checked" in _input_tag(page, "design_is_met-0")  # yes
+    assert "checked" in _input_tag(page, "existence_is_met-1")  # no
+    assert "checked" not in _input_tag(page, "operating_effectiveness_is_met-0")
+    assert b"Documented in policy P-12." in page
+    assert b"https://intranet/p-12" in page
+
+
+def test_deoe_detail_is_read_only_after_submit(app, client, active_user, login):
+    assessment = _deoe_assessment(active_user)
+    assessment.mark_submitted()
+    db.session.commit()
+
+    page = client.get(f"/csa/assessments/{assessment.id}").data
+
+    assert "disabled" in _input_tag(page, "design_is_met-0")
+    assert "disabled" in _input_tag(page, "design_evidence")
+    assert re.search(r'<textarea[^>]*disabled[^>]*id="design"|<textarea[^>]*id="design"[^>]*disabled', page.decode())
+
+
+def test_standard_detail_still_shows_rated_questions(app, client, active_user, login):
+    _ensure_template()
+    assessment = _create_assessment_for_user(active_user)
+
+    page = client.get(f"/csa/assessments/{assessment.id}").data
+
+    assert b'name="design_0_rating"' in page
+    assert b"_is_met" not in page

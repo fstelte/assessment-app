@@ -1416,6 +1416,34 @@
           "label": "Opzet / Bestaan / Werking",
           "description": "Beoordeel opzet, bestaan (implementatie) en werking met ja of nee, elk met een onderbouwing."
         }
+      },
+      "deoe": {
+        "title": "Conclusie per aspect",
+        "design": {
+          "label": "Opzet",
+          "help": "Is de beheersmaatregel adequaat opgezet om het risico te beheersen?"
+        },
+        "existence": {
+          "label": "Bestaan (implementatie)",
+          "help": "Is de beheersmaatregel op een bepaald moment geïmplementeerd zoals opgezet?"
+        },
+        "operating_effectiveness": {
+          "label": "Werking",
+          "help": "Heeft de beheersmaatregel gedurende de hele beoordelingsperiode effectief gewerkt?"
+        },
+        "answer": {
+          "label": "Conclusie",
+          "yes": "Ja",
+          "no": "Nee"
+        },
+        "justification": {
+          "label": "Onderbouwing",
+          "placeholder": "Licht je conclusie toe. Verplicht bij Nee."
+        },
+        "evidence": {
+          "label": "Bewijs (optioneel)",
+          "placeholder": "Link of verwijzing naar onderbouwend bewijs"
+        }
       }
     },
     "export": {
