@@ -1313,7 +1313,8 @@
           "primary_owner": "Primaire eigenaar",
           "status": "Status",
           "last_update": "Laatste update",
-          "actions": "Acties"
+          "actions": "Acties",
+          "outcome": "Uitkomst"
         },
         "empty": "Nog geen assessments beschikbaar."
       },
@@ -1411,7 +1412,8 @@
         "label": "Beoordelingsmethode",
         "standard": {
           "label": "Standaard (opzet / werking / monitoring)",
-          "description": "Beantwoord richtvragen per dimensie en beoordeel elke vraag als groen, oranje of rood."
+          "description": "Beantwoord richtvragen per dimensie en beoordeel elke vraag als groen, oranje of rood.",
+          "short": "Standaard"
         },
         "deoe": {
           "label": "Opzet / Bestaan / Werking",
@@ -1422,20 +1424,24 @@
         "title": "Conclusie per aspect",
         "design": {
           "label": "Opzet",
-          "help": "Is de beheersmaatregel adequaat opgezet om het risico te beheersen?"
+          "help": "Is de beheersmaatregel adequaat opgezet om het risico te beheersen?",
+          "short": "O"
         },
         "existence": {
           "label": "Bestaan (implementatie)",
-          "help": "Is de beheersmaatregel op een bepaald moment geïmplementeerd zoals opgezet?"
+          "help": "Is de beheersmaatregel op een bepaald moment geïmplementeerd zoals opgezet?",
+          "short": "B"
         },
         "operating_effectiveness": {
           "label": "Werking",
-          "help": "Heeft de beheersmaatregel gedurende de hele beoordelingsperiode effectief gewerkt?"
+          "help": "Heeft de beheersmaatregel gedurende de hele beoordelingsperiode effectief gewerkt?",
+          "short": "W"
         },
         "answer": {
           "label": "Conclusie",
           "yes": "Ja",
-          "no": "Nee"
+          "no": "Nee",
+          "none": "Niet beantwoord"
         },
         "justification": {
           "label": "Onderbouwing",

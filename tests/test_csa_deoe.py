@@ -285,3 +285,27 @@ def test_deoe_consistency_hint_visible_when_read_only(app, client, active_user, 
     assert db.session.get(Assessment, assessment.id).status is AssessmentStatus.SUBMITTED
 
     assert HINT in client.get(f"/csa/assessments/{assessment.id}").data
+
+
+def test_overview_shows_deoe_outcome_and_standard_label(app, client, active_user, login):
+    ensure_default_roles()
+    active_user.roles.append(_ensure_role(ROLE_ASSESSMENT_MANAGER, "Assessment manager"))
+    assessment = _deoe_assessment(active_user)
+    _create_assessment_for_user(active_user)  # standard mode
+    for aspect, is_met in (("design", True), ("existence", False)):
+        response = AssessmentResponse()
+        response.assessment = assessment
+        response.dimension = AssessmentDimension(aspect)
+        response.question_text = aspect
+        response.is_met = is_met
+        db.session.add(response)
+    db.session.commit()
+
+    page = client.get("/csa/assessments/overview").data.decode()
+
+    assert "Outcome" in page
+    assert '<span class="sr-only">Design: Yes</span>' in page
+    assert '<span class="sr-only">Existence (implementation): No</span>' in page
+    assert '<span class="sr-only">Operating effectiveness: Not answered</span>' in page
+    assert "OE –" in page
+    assert ">Standard</span>" in page

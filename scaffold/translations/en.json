@@ -1084,7 +1084,8 @@
           "primary_owner": "Primary owner",
           "status": "Status",
           "last_update": "Last update",
-          "actions": "Actions"
+          "actions": "Actions",
+          "outcome": "Outcome"
         },
         "empty": "No assessments available yet."
       },
@@ -1180,7 +1181,8 @@
         "label": "Assessment method",
         "standard": {
           "label": "Standard (design / operation / monitoring)",
-          "description": "Answer guiding questions per dimension and rate each one green, amber or red."
+          "description": "Answer guiding questions per dimension and rate each one green, amber or red.",
+          "short": "Standard"
         },
         "deoe": {
           "label": "Design / Existence / Operating effectiveness",
@@ -1191,20 +1193,24 @@
         "title": "Conclusion per aspect",
         "design": {
           "label": "Design",
-          "help": "Is the control designed adequately to mitigate the risk it addresses?"
+          "help": "Is the control designed adequately to mitigate the risk it addresses?",
+          "short": "D"
         },
         "existence": {
           "label": "Existence (implementation)",
-          "help": "Has the control been implemented as designed, at a point in time?"
+          "help": "Has the control been implemented as designed, at a point in time?",
+          "short": "E"
         },
         "operating_effectiveness": {
           "label": "Operating effectiveness",
-          "help": "Has the control operated effectively throughout the assessment period?"
+          "help": "Has the control operated effectively throughout the assessment period?",
+          "short": "OE"
         },
         "answer": {
           "label": "Conclusion",
           "yes": "Yes",
-          "no": "No"
+          "no": "No",
+          "none": "Not answered"
         },
         "justification": {
           "label": "Justification",

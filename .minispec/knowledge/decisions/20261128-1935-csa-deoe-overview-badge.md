@@ -29,9 +29,13 @@ outcome, without opening every assessment.
 ## Decision
 
 - The overview table gets one extra column, "Outcome".
-- For D/E/OE assessments it shows three small pills, D / E / OE, each green
-  (yes), red (no) or grey (not answered), with a localised `title` and
-  `aria-label` per pill ("Design: yes", ...).
+- For D/E/OE assessments it shows three small pills, D / E / OE (NL: O / B / W),
+  each green (yes), red (no) or grey (not answered). Each pill also shows a
+  ✓ / ✗ / – glyph, so colour is not the only signal. The visible text is
+  `aria-hidden`. Screen readers get an `sr-only` text ("Design: Yes"), and mouse
+  users get the same text as a `title`. `sr-only` replaced the planned
+  `aria-label`, because screen readers often ignore `aria-label` on a plain
+  `<span>` that has no role.
 - For standard assessments the cell shows the mode label "Standard" in muted
   text. The standard mode gets no summary, to stay in scope.
 - Data comes from `Assessment.responses`, loaded with `selectinload` in

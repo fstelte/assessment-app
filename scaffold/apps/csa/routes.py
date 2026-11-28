@@ -394,16 +394,27 @@ def overview_assessments():
             selectinload(Assessment.template).selectinload(AssessmentTemplate.control),
             selectinload(Assessment.assignments).selectinload(AssessmentAssignment.assignee),
             selectinload(Assessment.created_by),
+            selectinload(Assessment.responses),
         )
         .order_by(Assessment.updated_at.desc())
         .all()
     )
 
     timeline = _group_assessments_by_period(records)
+    # {assessment_id: {aspect: True | False | None}} for the Outcome column (decision 20261128-1935)
+    deoe_outcomes = {
+        record.id: {
+            aspect: next((r.is_met for r in record.responses if r.dimension.value == aspect), None)
+            for aspect in DEOE_ASPECTS
+        }
+        for record in records
+        if record.mode is AssessmentMode.DEOE
+    }
 
     return render_template(
         "csa/assessments/overview.html",
         year_groups=timeline,
+        deoe_outcomes=deoe_outcomes,
         status_labels=_status_labels(),
         badge_classes=STATUS_BADGE_CLASSES,
     )
