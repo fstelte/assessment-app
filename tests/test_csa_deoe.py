@@ -12,6 +12,7 @@ from scaffold.apps.csa.models import (
     AssessmentDimension,
     AssessmentMode,
     AssessmentResponse,
+    AssessmentStatus,
     AssessmentTemplate,
     DEOE_ASPECTS,
 )
@@ -193,3 +194,94 @@ def test_standard_detail_still_shows_rated_questions(app, client, active_user, l
 
     assert b'name="design_0_rating"' in page
     assert b"_is_met" not in page
+
+
+def _post_deoe(client, assessment_id: int, action: str, answers: dict[str, tuple[str | None, str]]):
+    data = {action: "1"}
+    for aspect, (is_met, justification) in answers.items():
+        if is_met:
+            data[f"{aspect}_is_met"] = is_met
+        data[aspect] = justification
+    return client.post(f"/csa/assessments/{assessment_id}", data=data)
+
+
+COMPLETE = {"design": ("yes", ""), "existence": ("yes", ""), "operating_effectiveness": ("no", "Two missed runs.")}
+
+
+@pytest.mark.parametrize(
+    ("answers", "expected_problem"),
+    [
+        ({**COMPLETE, "existence": (None, "")}, b"Existence (implementation): choose Yes or No."),
+        ({**COMPLETE, "operating_effectiveness": ("no", "   ")}, b"Operating effectiveness: add a justification for No."),
+    ],
+    ids=["unanswered", "no-without-justification"],
+)
+def test_deoe_submit_refused_when_incomplete(app, client, active_user, login, answers, expected_problem):
+    assessment = _deoe_assessment(active_user)
+
+    response = _post_deoe(client, assessment.id, "submit_for_review", answers)
+
+    assert response.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(Assessment, assessment.id).status is AssessmentStatus.IN_PROGRESS
+    assert _responses_by_aspect(assessment.id)["design"].is_met is True  # entered values were saved
+    page = client.get(f"/csa/assessments/{assessment.id}").data
+    assert b"Not submitted." in page and expected_problem in page
+
+
+def test_deoe_submit_accepted_when_complete(app, client, active_user, login):
+    assessment = _deoe_assessment(active_user)
+
+    response = _post_deoe(client, assessment.id, "submit_for_review", COMPLETE)
+
+    assert response.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(Assessment, assessment.id).status is AssessmentStatus.SUBMITTED
+
+
+def test_deoe_save_is_never_blocked(app, client, active_user, login):
+    assessment = _deoe_assessment(active_user)
+
+    _post_deoe(client, assessment.id, "save", {"design": ("no", "")})
+
+    page = client.get(f"/csa/assessments/{assessment.id}").data
+    assert b"Not submitted." not in page
+    assert _responses_by_aspect(assessment.id)["design"].is_met is False
+
+
+HINT = b"Check the conclusions"
+
+
+@pytest.mark.parametrize(
+    ("design", "existence", "oe", "hint"),
+    [
+        ("no", "yes", None, True),
+        ("no", None, "yes", True),
+        ("yes", "no", "yes", True),
+        ("yes", "yes", "yes", False),
+        ("yes", "no", "no", False),
+        ("no", "no", "no", False),
+        (None, None, None, False),
+    ],
+)
+def test_deoe_consistency_hint(app, client, active_user, login, design, existence, oe, hint):
+    assessment = _deoe_assessment(active_user)
+    _post_deoe(
+        client,
+        assessment.id,
+        "save",
+        {"design": (design, "x"), "existence": (existence, "x"), "operating_effectiveness": (oe, "x")},
+    )
+
+    page = client.get(f"/csa/assessments/{assessment.id}").data
+
+    assert (HINT in page) is hint
+
+
+def test_deoe_consistency_hint_visible_when_read_only(app, client, active_user, login):
+    assessment = _deoe_assessment(active_user)
+    _post_deoe(client, assessment.id, "submit_for_review", {**COMPLETE, "design": ("no", "Not documented.")})
+    db.session.expire_all()
+    assert db.session.get(Assessment, assessment.id).status is AssessmentStatus.SUBMITTED
+
+    assert HINT in client.get(f"/csa/assessments/{assessment.id}").data

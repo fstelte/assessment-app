@@ -59,6 +59,9 @@
       <form method="post">
         {{ form.hidden_tag() }}
         {% if is_deoe %}
+          {% if deoe_hint %}
+            <div role="status" class="rounded-xl px-4 py-3 text-sm border bg-amber-500/10 border-amber-400/40 text-amber-200 mb-3">{{ _('csa.assessments.deoe.consistency_hint') }}</div>
+          {% endif %}
           {% for section in layout %}
             {% set aspect = section.dimension %}
             {% set justification = form[aspect] %}

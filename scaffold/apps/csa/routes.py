@@ -52,6 +52,7 @@ from .models import (
     AssessmentStatus,
     AssessmentTemplate,
     Control,
+    DEOE_ASPECTS,
 )
 
 
@@ -132,6 +133,27 @@ def _slugify_filename(value: str) -> str:
 def _require_assignment_permission() -> None:
     if not _has_assessment_management_role():
         abort(403)
+
+
+def _deoe_submit_errors(answers: dict[str, AssessmentResponse | None]) -> list[str]:
+    """Reasons a D/E/OE assessment cannot be submitted yet (decision 20261128-1930)."""
+
+    errors: list[str] = []
+    for aspect in DEOE_ASPECTS:
+        response = answers.get(aspect)
+        label = _(f"csa.assessments.deoe.{aspect}.label")
+        if response is None or response.is_met is None:
+            errors.append(_("csa.assessments.deoe.errors.unanswered", aspect=label))
+        elif response.is_met is False and not response.answer_text:
+            errors.append(_("csa.assessments.deoe.errors.justification_required", aspect=label))
+    return errors
+
+
+def _deoe_consistency_hint(answers: dict[str, AssessmentResponse | None]) -> bool:
+    """True when a later aspect is "yes" while an earlier one is "no" (decision 20261128-1926)."""
+
+    is_met = [answers[a].is_met if answers.get(a) else None for a in DEOE_ASPECTS]
+    return any(earlier is False and later is True for i, earlier in enumerate(is_met) for later in is_met[i + 1 :])
 
 
 def _user_can_access(assessment: Assessment) -> bool:
@@ -471,6 +493,13 @@ def view_assessment(assessment_id: int):
                     dim_result = AssessmentResult.GREEN
                 setattr(assessment, f"{dimension}_rating", dim_result)
 
+        if submit_action == "review" and assessment.mode is AssessmentMode.DEOE:
+            errors = _deoe_submit_errors({a: existing_responses.get((a, a)) for a in DEOE_ASPECTS})
+            if errors:
+                db.session.commit()  # keep what was entered; only the submit is refused
+                flash(_("csa.flash.deoe_submit_blocked", problems=" ".join(errors)), "warning")
+                return redirect(url_for("csa.view_assessment", assessment_id=assessment.id))
+
         if submit_action == "review":
             assessment.mark_submitted()
             message = _("csa.flash.submitted_for_review")
@@ -548,6 +577,8 @@ def view_assessment(assessment_id: int):
         review_allowed=review_allowed,
         status_label=status_label,
         badge_class=STATUS_BADGE_CLASSES.get(assessment.status, "secondary"),
+        deoe_hint=assessment.mode is AssessmentMode.DEOE
+        and _deoe_consistency_hint({a: existing_responses.get((a, a)) for a in DEOE_ASPECTS}),
     )
 
 

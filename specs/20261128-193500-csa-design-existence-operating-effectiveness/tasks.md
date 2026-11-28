@@ -209,7 +209,7 @@ Open questions from the design, resolved while planning:
 - [x] Task 1: Model, migration and audit fields
 - [x] Task 2: Mode selector on start and assign
 - [x] Task 3: D/E/OE answer form, saving and detail cards
-- [ ] Task 4: Submit check and consistency hint
+- [x] Task 4: Submit check and consistency hint
 - [ ] Task 5: Overview Outcome column
 - [ ] Task 6: Export branch
 - [ ] Task 7: Docs, version and release

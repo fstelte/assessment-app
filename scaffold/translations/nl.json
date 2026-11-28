@@ -1212,7 +1212,8 @@
       "unknown_review_action": "Onbekende review-actie.",
       "catalog_missing": "De ingebouwde controlcatalogus is niet op de server gevonden.",
       "import_result": "Import voltooid. Aangemaakt: {created}, bijgewerkt: {updated}.",
-      "json_error": "JSON kon niet worden gelezen: {error}"
+      "json_error": "JSON kon niet worden gelezen: {error}",
+      "deoe_submit_blocked": "Niet ingediend. {problems} Je antwoorden zijn opgeslagen."
     },
     "dashboard": {
       "title": "CSA-dashboard",
@@ -1443,7 +1444,12 @@
         "evidence": {
           "label": "Bewijs (optioneel)",
           "placeholder": "Link of verwijzing naar onderbouwend bewijs"
-        }
+        },
+        "errors": {
+          "unanswered": "{aspect}: kies Ja of Nee.",
+          "justification_required": "{aspect}: voeg een onderbouwing toe bij Nee."
+        },
+        "consistency_hint": "Controleer de conclusies: een later aspect is Ja terwijl een eerder aspect Nee is. Een beheersmaatregel die niet adequaat is opgezet of niet bestaat, kan meestal niet effectief werken. Licht de combinatie toe in de onderbouwing."
       }
     },
     "export": {

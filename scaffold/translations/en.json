@@ -983,7 +983,8 @@
       "unknown_review_action": "Unknown review action.",
       "catalog_missing": "Built-in control catalogue not found on the server.",
       "import_result": "Import completed. Created: {created}, updated: {updated}.",
-      "json_error": "Unable to read JSON: {error}"
+      "json_error": "Unable to read JSON: {error}",
+      "deoe_submit_blocked": "Not submitted. {problems} Your answers have been saved."
     },
     "dashboard": {
       "title": "CSA Dashboard",
@@ -1212,7 +1213,12 @@
         "evidence": {
           "label": "Evidence (optional)",
           "placeholder": "Link or reference to supporting evidence"
-        }
+        },
+        "errors": {
+          "unanswered": "{aspect}: choose Yes or No.",
+          "justification_required": "{aspect}: add a justification for No."
+        },
+        "consistency_hint": "Check the conclusions: a later aspect is Yes while an earlier aspect is No. A control that is not adequately designed or not implemented usually cannot operate effectively. Explain the combination in the justification."
       }
     },
     "admin": {
