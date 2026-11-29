@@ -268,3 +268,67 @@ def test_function_without_reviewed_assessment_still_applies(app):
 @pytest.mark.parametrize(("inherent", "reduction", "residual"), [(5, 2, 3), (3, 1, 2), (2, 2, 1), (1, 2, 1), (1, 0, 1)])
 def test_apply_reduction_never_below_one(inherent, reduction, residual):
     assert apply_reduction(inherent, reduction) == residual
+
+
+# ---------------------------------------------------------------------------
+# Task 3: importer reads ``function``
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("raw", ["protect", "Protect", " PROTECT "])
+def test_import_sets_function_case_insensitively(app, raw):
+    from scaffold.apps.csa.services import import_controls_from_mapping
+
+    stats = import_controls_from_mapping({"controls": [{"id": "X 1.1", "section": "Firewalling", "function": raw}]})
+
+    assert stats.errors == []
+    assert Control.query.one().function is CsfFunction.PROTECT
+
+
+def test_import_unknown_function_is_an_entry_error(app):
+    from scaffold.apps.csa.services import import_controls_from_mapping
+
+    stats = import_controls_from_mapping(
+        {
+            "controls": [
+                {"id": "X 1.1", "section": "Firewalling", "function": "prevent"},
+                {"id": "X 1.2", "section": "Backups", "function": "recover"},
+            ]
+        }
+    )
+
+    assert len(stats.errors) == 1 and "prevent" in stats.errors[0]
+    assert [(c.domain, c.function) for c in Control.query.all()] == [("Backups", CsfFunction.RECOVER)]
+
+
+def test_reimport_without_function_keeps_stored_value(app):
+    from scaffold.apps.csa.services import import_controls_from_mapping
+
+    import_controls_from_mapping({"controls": [{"id": "X 1.1", "section": "Firewalling", "function": "protect"}]})
+    stats = import_controls_from_mapping({"controls": [{"id": "X 1.1", "section": "Firewalling"}]})
+
+    assert Control.query.one().function is CsfFunction.PROTECT
+    assert stats.changed_function_ids == set()
+
+
+def test_reimport_with_new_function_overwrites_and_reports_change(app):
+    from scaffold.apps.csa.services import import_controls_from_mapping
+
+    import_controls_from_mapping({"controls": [{"id": "X 1.1", "section": "Firewalling", "function": "protect"}]})
+    stats = import_controls_from_mapping({"controls": [{"id": "X 1.1", "section": "Firewalling", "function": "detect"}]})
+
+    control = Control.query.one()
+    assert control.function is CsfFunction.DETECT
+    assert stats.changed_function_ids == {control.id}
+
+
+def test_nist_text_function_line_is_parsed():
+    from scaffold.apps.csa.services import parse_nist_text
+
+    payload = parse_nist_text(
+        "framework test\nid NIST.SP.800-53r5 IR-4\nsection Incident Handling\n"
+        "- Handle incidents.\ndomain IR Incident Response\nfunction Respond\nbaselines\n"
+    )
+
+    assert payload["controls"][0]["function"] == "Respond"
+    assert payload["controls"][0]["description"] == "Handle incidents."
