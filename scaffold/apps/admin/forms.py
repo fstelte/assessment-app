@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileAllowed, FileField, FileRequired
-from wtforms import HiddenField, IntegerField, PasswordField, StringField, SubmitField, TextAreaField
+from wtforms import HiddenField, IntegerField, PasswordField, SelectField, StringField, SubmitField, TextAreaField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, Regexp, ValidationError
 
 from scaffold.core.i18n import gettext as _, lazy_gettext as _l
@@ -59,6 +59,9 @@ class ControlImportForm(FlaskForm):
     submit = SubmitField(_label("csa.admin.import.submit"))
 
 
+CSF_FUNCTION_VALUES = ("govern", "identify", "protect", "detect", "respond", "recover")
+
+
 class ControlCreateForm(FlaskForm):
     """Manually create a control entry from the admin UI."""
 
@@ -81,6 +84,17 @@ class ControlCreateForm(FlaskForm):
             "placeholder": _l("admin.controls.manual.description_placeholder"),
             "rows": 4,
         },
+    )
+    # NIST CSF 2.0 function (decision 20261129-1312); blank = not classified.
+    function = SelectField(
+        _l("csa.controls.function.label"),
+        choices=[
+            ("", _l("csa.controls.function.none")),
+            *[(value, _l(f"csa.controls.function.{value}")) for value in CSF_FUNCTION_VALUES],
+        ],
+        default="",
+        validators=[Optional()],
+        description=_l("csa.controls.function.help"),
     )
     submit = SubmitField(_label("admin.controls.manual.submit"))
 

@@ -31,7 +31,7 @@ from ...extensions import db, limiter
 from ..auth.flow import ensure_mfa_provisioning
 from ..auth.mfa import build_provisioning
 from ..csa.forms import UserRoleAssignForm, UserRoleRemoveForm
-from ..csa.models import Control
+from ..csa.models import Control, CsfFunction
 from ..csa.services import (
     build_control_metadata,
     import_controls_from_builtin,
@@ -341,7 +341,9 @@ def create_control():
             return redirect(url_for("admin.controls"))
 
         try:
-            metadata = build_control_metadata(name=name, section=code, description=description)
+            metadata = build_control_metadata(
+                name=name, section=code, description=description, function=form.function.data or None
+            )
             outcome = upsert_control(metadata, allow_existing=False)
         except ValueError as exc:
             flash(str(exc), "warning")
@@ -372,6 +374,7 @@ def edit_control(control_id: int):
         code=control.section or "",
         name=control.domain,
         description=control.description or "",
+        function=control.function.value if control.function else "",
     )
     form.control_id.data = str(control.id)
 
@@ -427,6 +430,8 @@ def update_control(control_id: int):
 
     metadata = build_control_metadata(name=name, section=code, description=description)
     upsert_control(metadata, target=control)
+    # Set explicitly so an admin can also clear it (the importer never clears).
+    control.function = CsfFunction(form.function.data) if form.function.data else None
     db.session.commit()
     flash(_("admin.controls.flash.updated", domain=control.domain), "success")
     return redirect(url_for("admin.controls"))

@@ -1,0 +1,8 @@
+{#- Control CSF function badge and residual breakdown (feature 20261129-125630). -#}
+
+{% macro function_badge(function) -%}
+  {%- if function -%}
+    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-muted)]"
+          title="{{ _('csa.controls.function.' ~ function.value) }}">{{ _('csa.controls.function_badge.' ~ function.value) }}</span>
+  {%- endif -%}
+{%- endmacro %}

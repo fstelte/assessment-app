@@ -348,3 +348,81 @@ def test_builtin_dataset_sets_function_on_every_control(app, dataset):
     assert stats.errors == []
     assert stats.created > 0
     assert Control.query.filter(Control.function.is_(None)).count() == 0
+
+
+# ---------------------------------------------------------------------------
+# Task 5: admin function field and column
+# ---------------------------------------------------------------------------
+
+
+def _user(email: str, *role_names: str):
+    from scaffold.apps.identity.models import Role, User, UserStatus
+
+    user = User()
+    user.email = email
+    user.status = UserStatus.ACTIVE
+    user.set_password("Password123!")
+    for name in role_names:
+        role = Role.query.filter_by(name=name).first()
+        if role is None:
+            role = Role()
+            role.name = name
+            db.session.add(role)
+        user.roles.append(role)
+    db.session.add(user)
+    db.session.commit()
+    return user
+
+
+def _sign_in(client, user) -> None:
+    with client.session_transaction() as sess:
+        sess["_user_id"] = user.get_id()
+        sess["_fresh"] = True
+        sess["login_time"] = datetime.now(UTC).isoformat()
+
+
+@pytest.fixture
+def admin_client(app, client):
+    _sign_in(client, _user("admin@example.com", "admin"))
+    return client
+
+
+def test_admin_create_control_with_function(app, admin_client):
+    response = admin_client.post(
+        "/admin/controls/create", data={"code": "9.9", "name": "Backups", "function": "recover"}
+    )
+
+    assert response.status_code == 302
+    assert Control.query.filter_by(domain="Backups").one().function is CsfFunction.RECOVER
+
+
+def test_admin_edit_form_shows_current_function(app, admin_client):
+    control = _control("Firewalling", CsfFunction.PROTECT)
+
+    page = admin_client.get(f"/admin/controls/{control.id}/edit").get_data(as_text=True)
+
+    assert 'name="function"' in page
+    assert '<option selected value="protect">' in page or 'value="protect" selected' in page
+
+
+@pytest.mark.parametrize(("posted", "expected"), [("detect", CsfFunction.DETECT), ("", None)])
+def test_admin_update_sets_or_clears_function(app, admin_client, posted, expected):
+    control = _control("Firewalling", CsfFunction.PROTECT)
+
+    admin_client.post(
+        f"/admin/controls/{control.id}/update",
+        data={"control_id": control.id, "name": "Firewalling", "code": "Firewalling", "function": posted},
+    )
+
+    db.session.expire_all()
+    assert db.session.get(Control, control.id).function is expected
+
+
+def test_admin_control_list_shows_function_badge(app, admin_client):
+    _control("Firewalling", CsfFunction.PROTECT)
+    _control("Unclassified")
+
+    page = admin_client.get("/admin/controls").get_data(as_text=True)
+
+    assert ">Function<" in page
+    assert 'title="Protect">PR<' in page

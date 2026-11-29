@@ -1527,6 +1527,27 @@
         "required": "Rol-ID ontbreekt.",
         "submit": "Verwijderen"
       }
+    },
+    "controls": {
+      "function": {
+        "label": "CSF-functie",
+        "help": "NIST CSF 2.0-functie. Besturen-, Identificeren-, Beschermen- en Detecteren-maatregelen verlagen de restkans van gekoppelde dreigingen en risico's; Reageren- en Herstellen-maatregelen verlagen de restimpact.",
+        "none": "Niet ingedeeld",
+        "govern": "Besturen",
+        "identify": "Identificeren",
+        "protect": "Beschermen",
+        "detect": "Detecteren",
+        "respond": "Reageren",
+        "recover": "Herstellen"
+      },
+      "function_badge": {
+        "govern": "GV",
+        "identify": "ID",
+        "protect": "PR",
+        "detect": "DE",
+        "respond": "RS",
+        "recover": "RC"
+      }
     }
   },
   "admin": {
@@ -1715,7 +1736,8 @@
         "templates": "Sjablonen",
         "actions": "Acties",
         "empty": "Nog geen controls beschikbaar.",
-        "no_description": "Geen omschrijving beschikbaar."
+        "no_description": "Geen omschrijving beschikbaar.",
+        "function": "Functie"
       },
       "flash": {
         "created": "Control {domain} aangemaakt.",
