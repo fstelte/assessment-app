@@ -1,6 +1,6 @@
 ---
 feature: 20261129-125630-control-csf-function-reduces-risk
-status: planned
+status: in-progress
 created: 2026-11-29
 chunk_size: adaptive
 total_tasks: 9
@@ -269,17 +269,29 @@ unless stated otherwise.
     change.
   - The threat exports show neither controls nor residual values, so they are
     not affected.
+- Found during implementation (existing bugs, not fixed here):
+  - The admin "new control" button links with a GET to `admin.create_control`,
+    which only accepts POST.
+  - `admin/_risk_form.html` renders `form.category`, which `RiskForm` doesn't
+    have, so the admin risk edit page fails on GET. POST works.
+  - The `admin.controls` identifier/keyword filters reference
+    `Control.identifier` / `Control.title`, which don't exist.
+  - Baseline before this feature: 198 failing tests, mostly environment-related
+    (`/backups` not writable). No new failures in the CSA, control, risk,
+    threat, admin and SSP suites.
+- The residual panel reflects the controls as saved (or as posted on a
+  re-rendered form). It doesn't update live while checkboxes are toggled.
 - Re-importing overwrites functions that admins changed by hand (decision 1312).
 - Deferred: several functions per control, summed reductions, a manual
   override of the computed residual, and a backfill in the migration.
 
 ## Progress
-- [ ] Task 1: Model, migration and audit field
-- [ ] Task 2: Reduction service
-- [ ] Task 3: Importer reads `function`
-- [ ] Task 4: Dataset functions
-- [ ] Task 5: Admin function field and column
-- [ ] Task 6: Threat scenario computed residual, end to end
-- [ ] Task 7: Standalone risk computed residual
-- [ ] Task 8: Recalculation trigger
+- [x] Task 1: Model, migration and audit field
+- [x] Task 2: Reduction service
+- [x] Task 3: Importer reads `function`
+- [x] Task 4: Dataset functions
+- [x] Task 5: Admin function field and column
+- [x] Task 6: Threat scenario computed residual, end to end
+- [x] Task 7: Standalone risk computed residual
+- [x] Task 8: Recalculation trigger
 - [ ] Task 9: Docs, version and release notes
