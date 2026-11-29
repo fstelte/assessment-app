@@ -1280,6 +1280,17 @@
         "detect": "DE",
         "respond": "RS",
         "recover": "RC"
+      },
+      "effect": {
+        "title": "Residual computed from linked controls",
+        "help": "Inherent value minus the strongest linked control per axis, based on its latest reviewed Design / Existence / Operating effectiveness assessment. Never below 1. Recalculated on save and when an assessment is reviewed.",
+        "likelihood": "Likelihood",
+        "impact": "Impact",
+        "level_2": "design, existence and operating effectiveness",
+        "level_1": "design and existence",
+        "level_0": "design only, or no reviewed D/E/OE assessment",
+        "no_likelihood_control": "No linked Govern, Identify, Protect or Detect control",
+        "no_impact_control": "No linked Respond or Recover control"
       }
     }
   },

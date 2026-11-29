@@ -6,3 +6,30 @@
           title="{{ _('csa.controls.function.' ~ function.value) }}">{{ _('csa.controls.function_badge.' ~ function.value) }}</span>
   {%- endif -%}
 {%- endmacro %}
+
+{#- One axis row: the strongest control on that axis and what it took off. -#}
+{% macro _effect_row(label, reduction, source, none_key) -%}
+  <div class="flex flex-wrap items-center gap-2 text-sm">
+    <span class="font-medium w-24">{{ label }}</span>
+    <span class="font-mono font-semibold {% if reduction %}text-emerald-400{% else %}text-[var(--color-muted)]{% endif %}">&minus;{{ reduction }}</span>
+    {% if source %}
+      {{ function_badge(source.function) }}
+      <span>{{ source.domain }}</span>
+      <span class="text-xs text-[var(--color-muted)]">({{ _('csa.controls.effect.level_' ~ reduction) }})</span>
+    {% else %}
+      <span class="text-xs text-[var(--color-muted)]">{{ _(none_key) }}</span>
+    {% endif %}
+  </div>
+{%- endmacro %}
+
+{#- Shown wherever a residual is computed from linked controls (decision 20261129-1310). -#}
+{% macro control_effect_panel(effect) -%}
+  {% if effect and effect.applies %}
+    <div class="mb-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3" data-control-effect>
+      <div class="text-sm font-semibold mb-1">{{ _('csa.controls.effect.title') }}</div>
+      <p class="text-xs text-[var(--color-muted)] mb-2">{{ _('csa.controls.effect.help') }}</p>
+      {{ _effect_row(_('csa.controls.effect.likelihood'), effect.likelihood_reduction, effect.likelihood_source, 'csa.controls.effect.no_likelihood_control') }}
+      {{ _effect_row(_('csa.controls.effect.impact'), effect.impact_reduction, effect.impact_source, 'csa.controls.effect.no_impact_control') }}
+    </div>
+  {% endif %}
+{%- endmacro %}

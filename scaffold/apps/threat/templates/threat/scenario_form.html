@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/forms.html" import render_field_with_help %}
 {% from "partials/asset_picker.html" import asset_picker with context %}
+{% from "partials/control_effect.html" import control_effect_panel, function_badge %}
 {% block title %}{% if scenario %}{{ _("threat.scenario_form.title_edit") }}{% else %}{{ _("threat.scenario_form.title_new") }}{% endif %}{% endblock %}
 {% block extra_css %}
 <style nonce="{{ csp_nonce }}">
@@ -222,9 +223,11 @@ body[data-theme="dark"] .threat-form-panel {
         {{ _("threat.scenario_form.section_residual_risk") }}
       </h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div>{{ render_field_with_help(form.residual_likelihood) }}</div>
-        <div>{{ render_field_with_help(form.residual_impact) }}</div>
+        {% set computed = effect and effect.applies %}
+        <div>{{ render_field_with_help(form.residual_likelihood, disabled=computed) }}</div>
+        <div>{{ render_field_with_help(form.residual_impact, disabled=computed) }}</div>
       </div>
+      {{ control_effect_panel(effect) }}
 
       <!-- Section: Treatment -->
       <h2 class="text-sm font-semibold mb-3 mt-3 text-[var(--color-muted)] uppercase" style="letter-spacing:0.06em">
@@ -255,6 +258,7 @@ body[data-theme="dark"] .threat-form-panel {
                          value="{{ value }}"
                          {% if value in (form.csa_control_ids.data or []) %}checked{% endif %}
                          class="h-4 w-4 rounded border-[var(--color-border)] text-primary-600 focus:ring-primary-500 flex-shrink-0">
+                  {{ function_badge((form.csa_control_ids.function_by_id or {}).get(value)) }}
                   <span class="text-sm text-[var(--color-text)]">{{ label }}</span>
                 </label>
               {% endfor %}

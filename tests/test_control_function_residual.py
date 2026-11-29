@@ -426,3 +426,141 @@ def test_admin_control_list_shows_function_badge(app, admin_client):
 
     assert ">Function<" in page
     assert 'title="Protect">PR<' in page
+
+
+# ---------------------------------------------------------------------------
+# Task 6: threat scenario computed residual, end to end
+# ---------------------------------------------------------------------------
+
+
+def _threat_model_with_asset():
+    from scaffold.apps.threat.models import AssetType, ThreatModel, ThreatModelAsset
+
+    model = ThreatModel(title="TM", description="d", scope="s")
+    db.session.add(model)
+    db.session.flush()
+    asset = ThreatModelAsset(threat_model_id=model.id, name="API", asset_type=AssetType.COMPONENT)
+    db.session.add(asset)
+    db.session.commit()
+    return model, asset
+
+
+def _scenario_form(asset, controls, **overrides) -> dict:
+    data = {
+        "stride_category": "spoofing",
+        "title": "Credential stuffing",
+        "likelihood": "4",
+        "impact_score": "4",
+        "treatment": "mitigate",
+        "status": "identified",
+        "asset_ids": [str(asset.id)],
+        "csa_control_ids": [str(c.id) for c in controls],
+    }
+    data.update(overrides)
+    return data
+
+
+def _only_scenario():
+    from scaffold.apps.threat.models import ThreatScenario
+
+    db.session.expire_all()
+    return ThreatScenario.query.one()
+
+
+def test_threat_create_computes_residual_and_syncs_risk(app, admin_client):
+    from scaffold.apps.risk.models import RiskChance, RiskImpact
+
+    model, asset = _threat_model_with_asset()
+    protect = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+
+    response = admin_client.post(
+        f"/threat/{model.id}/scenarios/new",
+        data=_scenario_form(asset, [protect], residual_likelihood="4", residual_impact="4"),
+    )
+
+    assert response.status_code == 302
+    scenario = _only_scenario()
+    # Posted residual values are ignored: likelihood 4 - 2 = 2, impact unchanged.
+    assert (scenario.residual_likelihood, scenario.residual_impact) == (2, 4)
+    assert scenario.residual_risk_score == 8
+    assert scenario.linked_risk.residual_chance is RiskChance.UNLIKELY
+    assert scenario.linked_risk.residual_impact is RiskImpact.MAJOR
+
+
+def test_threat_respond_control_lowers_impact_only(app, admin_client):
+    model, asset = _threat_model_with_asset()
+    respond = _assessed("Incident handling", CsfFunction.RESPOND, "yyn")
+
+    admin_client.post(f"/threat/{model.id}/scenarios/new", data=_scenario_form(asset, [respond]))
+
+    scenario = _only_scenario()
+    assert (scenario.residual_likelihood, scenario.residual_impact) == (4, 3)
+
+
+def test_threat_residual_floor_is_one(app, admin_client):
+    model, asset = _threat_model_with_asset()
+    protect = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+
+    admin_client.post(f"/threat/{model.id}/scenarios/new", data=_scenario_form(asset, [protect], likelihood="2"))
+
+    assert _only_scenario().residual_likelihood == 1
+
+
+def test_threat_without_classified_control_keeps_manual_residual(app, admin_client):
+    model, asset = _threat_model_with_asset()
+    unclassified = _assessed("Legacy", None, "yyy")
+
+    admin_client.post(
+        f"/threat/{model.id}/scenarios/new",
+        data=_scenario_form(asset, [unclassified], residual_likelihood="3", residual_impact="2"),
+    )
+
+    scenario = _only_scenario()
+    assert (scenario.residual_likelihood, scenario.residual_impact) == (3, 2)
+
+
+def test_threat_form_shows_panel_and_disabled_residual(app, admin_client):
+    from scaffold.apps.threat.models import ThreatScenario
+
+    model, asset = _threat_model_with_asset()
+    protect = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    admin_client.post(f"/threat/{model.id}/scenarios/new", data=_scenario_form(asset, [protect]))
+    scenario = ThreatScenario.query.one()
+
+    page = admin_client.get(f"/threat/{model.id}/scenarios/{scenario.id}/edit").get_data(as_text=True)
+
+    assert "data-control-effect" in page
+    assert "Residual computed from linked controls" in page
+    assert 'disabled id="residual_likelihood"' in page or 'id="residual_likelihood" disabled' in page
+    assert 'title="Protect">PR<' in page  # picker badge
+
+    detail = admin_client.get(f"/threat/{model.id}/scenarios/{scenario.id}").get_data(as_text=True)
+    assert "data-control-effect" in detail
+
+
+def test_threat_form_without_classified_control_has_no_panel(app, admin_client):
+    model, _ = _threat_model_with_asset()
+
+    page = admin_client.get(f"/threat/{model.id}/scenarios/new").get_data(as_text=True)
+
+    assert "data-control-effect" not in page
+    assert "disabled" not in page.split('id="residual_likelihood"')[0][-200:]
+
+
+def test_threat_removing_last_classified_control_keeps_computed_values(app, admin_client):
+    model, asset = _threat_model_with_asset()
+    protect = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    unclassified = _assessed("Legacy", None, "yyy")
+    admin_client.post(f"/threat/{model.id}/scenarios/new", data=_scenario_form(asset, [protect]))
+    scenario = _only_scenario()
+
+    # The residual selects were disabled, so the browser posts no residual fields.
+    admin_client.post(
+        f"/threat/{model.id}/scenarios/{scenario.id}/edit", data=_scenario_form(asset, [unclassified])
+    )
+
+    scenario = _only_scenario()
+    assert (scenario.residual_likelihood, scenario.residual_impact) == (2, 4)
+    assert "data-control-effect" not in admin_client.get(
+        f"/threat/{model.id}/scenarios/{scenario.id}/edit"
+    ).get_data(as_text=True)
