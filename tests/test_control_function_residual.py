@@ -332,3 +332,19 @@ def test_nist_text_function_line_is_parsed():
 
     assert payload["controls"][0]["function"] == "Respond"
     assert payload["controls"][0]["description"] == "Handle incidents."
+
+
+# ---------------------------------------------------------------------------
+# Task 4: bundled datasets carry a function for every control
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("dataset", ["iso", "nist"])
+def test_builtin_dataset_sets_function_on_every_control(app, dataset):
+    from scaffold.apps.csa.services import import_controls_from_builtin
+
+    stats = import_controls_from_builtin(dataset)
+
+    assert stats.errors == []
+    assert stats.created > 0
+    assert Control.query.filter(Control.function.is_(None)).count() == 0
