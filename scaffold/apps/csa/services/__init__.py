@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .control_effect import ControlEffect, apply_reduction, control_effect, deoe_level
 from .control_importer import (
     ControlMetadata,
     ImportStats,
@@ -15,6 +16,10 @@ from .control_importer import (
 )
 
 __all__ = [
+    "ControlEffect",
+    "apply_reduction",
+    "control_effect",
+    "deoe_level",
     "ControlMetadata",
     "ImportStats",
     "build_control_metadata",

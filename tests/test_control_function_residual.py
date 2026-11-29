@@ -6,16 +6,68 @@ Feature 20261129-125630-control-csf-function-reduces-risk.
 from __future__ import annotations
 
 import importlib.util
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
+from flask import g, request_started
 
-from scaffold.apps.csa.models import Control, CsfFunction
+from scaffold import create_app
+from scaffold.apps.csa.models import (
+    Assessment,
+    AssessmentDimension,
+    AssessmentMode,
+    AssessmentResponse,
+    AssessmentStatus,
+    AssessmentTemplate,
+    Control,
+    CsfFunction,
+    DEOE_ASPECTS,
+)
+from scaffold.apps.csa.services import apply_reduction, control_effect, deoe_level
+from scaffold.config import Settings
 from scaffold.extensions import db
 from scaffold.models.audit import AuditLog
 
 _MIGRATION = Path(__file__).resolve().parents[1] / "migrations/versions/20261129_0001_csa_control_function.py"
+
+
+@pytest.fixture
+def app():
+    """Like conftest's app, plus the threat and full risk modules."""
+
+    settings = Settings(
+        secret_key="test-secret",
+        database_url="sqlite:///:memory:",
+        session_cookie_secure=False,
+        session_cookie_httponly=True,
+        session_cookie_samesite="Lax",
+        audit_log_retention_days=0,
+        app_modules=[
+            "scaffold.apps.auth.routes",
+            "scaffold.apps.admin",
+            "scaffold.apps.bia",
+            "scaffold.apps.csa",
+            "scaffold.apps.risk",
+            "scaffold.apps.ssp",
+            "scaffold.apps.template",
+            "scaffold.apps.threat",
+        ],
+        password_login_enabled=True,
+    )
+    flask_app = create_app(settings)
+    flask_app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+
+    def _reset_login_cache(sender, **extra):
+        g.pop("_login_user", None)
+
+    request_started.connect(_reset_login_cache, flask_app)
+    with flask_app.app_context():
+        db.create_all()
+        yield flask_app
+        db.session.remove()
+        db.drop_all()
 
 
 def _control(name: str = "Access control", function: CsfFunction | None = None) -> Control:
@@ -23,8 +75,48 @@ def _control(name: str = "Access control", function: CsfFunction | None = None) 
     control.domain = name
     control.section = name
     control.function = function
-    db.session.add(control)
+    template = AssessmentTemplate()
+    template.control = control
+    template.name = name
+    db.session.add_all([control, template])
     db.session.commit()
+    return control
+
+
+_YES_NO = {"y": True, "n": False, "-": None}
+
+
+def _assess(
+    control: Control,
+    answers: str,
+    *,
+    status: AssessmentStatus = AssessmentStatus.REVIEWED,
+    mode: AssessmentMode = AssessmentMode.DEOE,
+    reviewed_at: datetime | None = None,
+) -> Assessment:
+    """Add an assessment; ``answers`` is three chars for D, E, OE: y / n / - (unanswered)."""
+
+    assessment = Assessment()
+    assessment.template = control.templates[0]
+    assessment.mode = mode
+    assessment.status = status
+    if status is AssessmentStatus.REVIEWED:
+        assessment.reviewed_at = reviewed_at or datetime.now(UTC)
+    for aspect, answer in zip(DEOE_ASPECTS, answers):
+        response = AssessmentResponse()
+        response.assessment = assessment
+        response.dimension = AssessmentDimension(aspect)
+        response.question_text = aspect
+        response.is_met = _YES_NO[answer]
+        db.session.add(response)
+    db.session.add(assessment)
+    db.session.commit()
+    return assessment
+
+
+def _assessed(name: str, function: CsfFunction | None, answers: str) -> Control:
+    control = _control(name, function)
+    _assess(control, answers)
     return control
 
 
@@ -73,3 +165,106 @@ def test_migration_adds_and_drops_function_column():
 
         _run_migration(conn, "downgrade")
         assert "function" not in {c["name"] for c in sa.inspect(conn).get_columns("csa_controls")}
+
+
+# ---------------------------------------------------------------------------
+# Task 2: reduction service
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("answers", "level"),
+    [
+        ("yyy", 2),
+        ("yyn", 1),
+        ("yy-", 1),
+        ("yny", 0),
+        ("y-y", 0),
+        ("ynn", 0),
+        ("nyy", 0),
+        ("-yy", 0),
+        ("nnn", 0),
+    ],
+)
+def test_deoe_level_cascade(app, answers, level):
+    assert deoe_level(_assessed("C", CsfFunction.PROTECT, answers)) == level
+
+
+@pytest.mark.parametrize("status", [AssessmentStatus.SUBMITTED, AssessmentStatus.IN_PROGRESS])
+def test_unreviewed_assessment_gives_zero(app, status):
+    control = _control("C", CsfFunction.PROTECT)
+    _assess(control, "yyy", status=status)
+
+    assert deoe_level(control) == 0
+
+
+def test_standard_mode_assessment_gives_zero(app):
+    control = _control("C", CsfFunction.PROTECT)
+    _assess(control, "yyy", mode=AssessmentMode.STANDARD)
+
+    assert deoe_level(control) == 0
+
+
+def test_no_assessment_gives_zero(app):
+    assert deoe_level(_control("C", CsfFunction.PROTECT)) == 0
+
+
+def test_newest_reviewed_assessment_wins(app):
+    control = _control("C", CsfFunction.PROTECT)
+    now = datetime.now(UTC)
+    _assess(control, "yyy", reviewed_at=now - timedelta(days=30))
+    _assess(control, "yyn", reviewed_at=now)
+
+    assert deoe_level(control) == 1
+
+
+def test_strongest_control_per_axis(app):
+    weak = _assessed("Weak", CsfFunction.PROTECT, "yyn")
+    strong = _assessed("Strong", CsfFunction.DETECT, "yyy")
+    respond = _assessed("Respond", CsfFunction.RESPOND, "yyn")
+
+    effect = control_effect([weak, strong, respond])
+
+    assert effect.applies
+    assert (effect.likelihood_reduction, effect.likelihood_source) == (2, strong)
+    assert (effect.impact_reduction, effect.impact_source) == (1, respond)
+
+
+@pytest.mark.parametrize(
+    ("function", "axis"),
+    [
+        (CsfFunction.GOVERN, "likelihood"),
+        (CsfFunction.IDENTIFY, "likelihood"),
+        (CsfFunction.PROTECT, "likelihood"),
+        (CsfFunction.DETECT, "likelihood"),
+        (CsfFunction.RESPOND, "impact"),
+        (CsfFunction.RECOVER, "impact"),
+    ],
+)
+def test_function_routes_to_axis(app, function, axis):
+    effect = control_effect([_assessed("C", function, "yyy")])
+
+    assert getattr(effect, f"{axis}_reduction") == 2
+    other = "impact" if axis == "likelihood" else "likelihood"
+    assert getattr(effect, f"{other}_reduction") == 0
+
+
+def test_controls_without_function_are_ignored(app):
+    effect = control_effect([_assessed("C", None, "yyy")])
+
+    assert not effect.applies
+    assert (effect.likelihood_reduction, effect.impact_reduction) == (0, 0)
+
+
+def test_function_without_reviewed_assessment_still_applies(app):
+    control = _control("C", CsfFunction.PROTECT)
+
+    effect = control_effect([control])
+
+    assert effect.applies
+    assert (effect.likelihood_reduction, effect.likelihood_source) == (0, control)
+
+
+@pytest.mark.parametrize(("inherent", "reduction", "residual"), [(5, 2, 3), (3, 1, 2), (2, 2, 1), (1, 2, 1), (1, 0, 1)])
+def test_apply_reduction_never_below_one(inherent, reduction, residual):
+    assert apply_reduction(inherent, reduction) == residual
