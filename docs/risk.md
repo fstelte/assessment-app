@@ -81,7 +81,14 @@ Every card shows its approval state: **Awaiting approval**, **Approved**, **Reje
 |---|---|
 | `risk_approved` / `risk_rejected` | The owner decides; includes the comment and the approved chance, impact, treatment, residual values and actual score |
 | `risk.updated` | Generic field audit; a reset shows `approval_*` fields changing to empty |
+| `residual_recalculated_from_controls` | A D/E/OE review, a control function change or an import moved the computed residual; includes the trigger and the before/after values |
 | `risk_synced_from_threat` | Threat sync, listing the changed fields (including `treatment_owner_id` when the threat owner changed); `approval_reset: true` when the sync voided a decision |
+
+## Residual Computed from Controls
+
+When a standalone risk links a CSA control that has a CSF function, the residual chance and impact are computed: the inherent value minus the strongest linked control per axis (Govern/Identify/Protect/Detect → chance, Respond/Recover → impact), by 0, 1 or 2 from the control's latest reviewed D/E/OE assessment, never below the lowest level. The residual selects are then read-only and a panel shows the breakdown. This applies to the risk form, the admin register and the API; a residual posted through the API is replaced by the computed one. Threat-linked risks get the residual of their scenario through the sync.
+
+Residuals are recalculated on save, when a D/E/OE assessment of a linked control is approved, and when a control's function changes. Each change is audited as `residual_recalculated_from_controls` with its trigger (`assessment_id`, `control_id` or `control_import`). Because the residual is a material field, such a recalculation puts an approved risk back to **Awaiting approval**.
 
 ## Selecting CSA Controls for Mitigation
 

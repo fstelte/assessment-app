@@ -1,6 +1,6 @@
 ---
 feature: 20261129-125630-control-csf-function-reduces-risk
-status: planned
+status: implemented
 created: 2026-11-29
 decisions:
   - 20261129-1300-control-reduction-computes-residual

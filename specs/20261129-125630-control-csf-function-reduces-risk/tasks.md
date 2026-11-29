@@ -1,6 +1,6 @@
 ---
 feature: 20261129-125630-control-csf-function-reduces-risk
-status: in-progress
+status: implemented
 created: 2026-11-29
 chunk_size: adaptive
 total_tasks: 9
@@ -294,4 +294,4 @@ unless stated otherwise.
 - [x] Task 6: Threat scenario computed residual, end to end
 - [x] Task 7: Standalone risk computed residual
 - [x] Task 8: Recalculation trigger
-- [ ] Task 9: Docs, version and release notes
+- [x] Task 9: Docs, version and release notes
