@@ -458,7 +458,7 @@ _DEFAULT_AUTO_AUDIT_CONFIG: Mapping[str, Mapping[str, Any]] = MappingProxyType(
         # ── CSA ───────────────────────────────────────────────────────────────
         "scaffold.apps.csa.models.control.Control": {
             "entity": "csa_control",
-            "fields": ("section", "domain", "description", "owner_id"),
+            "fields": ("section", "domain", "description", "owner_id", "function"),
             "identity_field": "id",
             "fallback_identity": ("section",),
         },

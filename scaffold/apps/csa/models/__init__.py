@@ -13,7 +13,7 @@ from .assessment import (
     DEOE_ASPECTS,
 )
 from .audit import AuditTrail
-from .control import AssessmentTemplate, Control
+from .control import IMPACT_FUNCTIONS, LIKELIHOOD_FUNCTIONS, AssessmentTemplate, Control, CsfFunction
 
 __all__ = [
     "Assessment",
@@ -27,4 +27,7 @@ __all__ = [
     "DEOE_ASPECTS",
     "AssessmentTemplate",
     "Control",
+    "CsfFunction",
+    "IMPACT_FUNCTIONS",
+    "LIKELIHOOD_FUNCTIONS",
 ]

@@ -11,7 +11,7 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import or_, select
 
 from ....extensions import db
-from ..models import AssessmentTemplate, Control
+from ..models import AssessmentTemplate, Control, CsfFunction
 
 
 CODE_PREFIX_PATTERN = re.compile(r"^\s*(?P<code>\d+(?:\.\d+)*[A-Za-z0-9]*)")
@@ -36,6 +36,7 @@ class ControlMetadata:
     code: str | None
     category: str | None
     search_keys: tuple[str, ...]
+    function: CsfFunction | None = None  # None: not in the source, keep what is stored
 
 
 @dataclass
@@ -45,6 +46,9 @@ class ImportStats:
     created: int = 0
     updated: int = 0
     errors: list[str] = field(default_factory=list)
+    # Existing controls whose function changed; their linked residuals need a
+    # recalculation (decision 20261129-1311).
+    changed_function_ids: set[int] = field(default_factory=set)
 
 
 @dataclass
@@ -54,6 +58,7 @@ class UpsertOutcome:
     control: Control
     created: bool
     updated_count: int
+    changed_function_ids: tuple[int, ...] = ()
 
 
 def _split_name_and_description(name: str, description: str | None) -> tuple[str, str | None]:
@@ -69,6 +74,17 @@ def _split_name_and_description(name: str, description: str | None) -> tuple[str
             return candidate_name or name, candidate_description
 
     return name, description
+
+
+def _parse_function(raw: Any, label: str) -> CsfFunction | None:
+    value = str(raw or "").strip().lower()
+    if not value:
+        return None
+    try:
+        return CsfFunction(value)
+    except ValueError:
+        allowed = ", ".join(member.value for member in CsfFunction)
+        raise ValueError(f"Control '{label}' has unknown function '{raw}' (allowed: {allowed})") from None
 
 
 def _normalise_control_metadata(entry: Mapping[str, Any]) -> ControlMetadata:
@@ -136,6 +152,7 @@ def _normalise_control_metadata(entry: Mapping[str, Any]) -> ControlMetadata:
         code=code,
         category=category,
         search_keys=tuple(search_candidates.keys()),
+        function=_parse_function(entry.get("function"), raw_id or label_source),
     )
 
 
@@ -168,6 +185,7 @@ def _create_control_with_template(metadata: ControlMetadata) -> Control:
     control.section = metadata.section or metadata.domain
     control.domain = metadata.domain
     control.description = metadata.description
+    control.function = metadata.function
     db.session.add(control)
     db.session.flush()
 
@@ -190,8 +208,11 @@ def build_control_metadata(
     description: str | None = None,
     code: str | None = None,
     category: str | None = None,
+    function: CsfFunction | str | None = None,
 ) -> ControlMetadata:
     payload: dict[str, Any] = {"name": name}
+    if function:
+        payload["function"] = function.value if isinstance(function, CsfFunction) else function
     if section:
         payload["section"] = section
     if description:
@@ -223,13 +244,22 @@ def upsert_control(
             matching_controls[0],
         )
 
+        changed_function_ids: list[int] = []
         for item in matching_controls:
             item.description = metadata.description
             item.section = metadata.section or item.section
             if preferred_control is item:
                 item.domain = metadata.domain
+            if metadata.function is not None and item.function is not metadata.function:
+                item.function = metadata.function
+                changed_function_ids.append(item.id)
 
-        return UpsertOutcome(control=preferred_control, created=False, updated_count=len(matching_controls))
+        return UpsertOutcome(
+            control=preferred_control,
+            created=False,
+            updated_count=len(matching_controls),
+            changed_function_ids=tuple(changed_function_ids),
+        )
 
     control = _create_control_with_template(metadata)
     return UpsertOutcome(control=control, created=True, updated_count=0)
@@ -257,6 +287,7 @@ def import_controls_from_mapping(payload: Mapping[str, Any]) -> ImportStats:
             stats.created += 1
         else:
             stats.updated += outcome.updated_count
+        stats.changed_function_ids.update(outcome.changed_function_ids)
 
     db.session.commit()
     return stats
@@ -306,6 +337,7 @@ def _parse_nist_lines(lines: Iterable[str]) -> list[dict[str, Any]]:
                 "name": section,
                 "domain": current.get("domain"),
                 "description": description,
+                "function": current.get("function"),
             }
         )
 
@@ -332,6 +364,10 @@ def _parse_nist_lines(lines: Iterable[str]) -> list[dict[str, Any]]:
 
         if line.startswith("domain "):
             current["domain"] = line[len("domain ") :].strip()
+            continue
+
+        if line.startswith("function "):
+            current["function"] = line[len("function ") :].strip()
             continue
 
         if line.startswith("baselines") or line.startswith("enhancements"):

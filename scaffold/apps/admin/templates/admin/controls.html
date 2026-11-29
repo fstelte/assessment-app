@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
+{% from "partials/control_effect.html" import function_badge %}
 
 {% block title %}{{ _('admin.controls.page.title') }}{% endblock %}
 
@@ -67,6 +68,7 @@
       <tr>
         <th scope="col" class="px-4 py-3 font-semibold w-24">{{ _('admin.controls.list.code') }}</th>
         <th scope="col" class="px-4 py-3 font-semibold w-1/4">{{ _('admin.controls.list.name') }}</th>
+        <th scope="col" class="px-4 py-3 font-semibold w-20">{{ _('admin.controls.list.function') }}</th>
         <th scope="col" class="px-4 py-3 font-semibold">{{ _('admin.controls.list.description') }}</th>
         <th scope="col" class="px-4 py-3 font-semibold w-24 text-right">{{ _('admin.controls.list.actions') }}</th>
       </tr>
@@ -79,6 +81,9 @@
         </td>
         <td class="px-4 py-3 align-top font-medium">
             {{ control.domain }}
+        </td>
+        <td class="px-4 py-3 align-top">
+            {{ function_badge(control.function) }}
         </td>
         <td class="px-4 py-3 align-top text-[var(--color-muted)]">
             <div class="line-clamp-2" title="{{ control.description }}">
@@ -93,7 +98,7 @@
       </tr>
       {% else %}
       <tr>
-          <td colspan="4" class="px-4 py-8 text-center text-[var(--color-muted)]">
+          <td colspan="5" class="px-4 py-8 text-center text-[var(--color-muted)]">
               {{ _('admin.controls.list.empty') }}
           </td>
       </tr>

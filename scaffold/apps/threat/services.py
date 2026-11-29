@@ -6,6 +6,7 @@ import csv
 import io
 from datetime import UTC, date, datetime
 
+from ..csa.services import ControlEffect, apply_reduction, control_effect
 from ..identity.models import User
 from .models import RiskLevel, ScenarioStatus, StrideCategory, ThreatScenario, TreatmentOption
 
@@ -57,6 +58,22 @@ def apply_residual_risk_score(scenario: ThreatScenario) -> None:
     else:
         scenario.residual_risk_score = None
         scenario.residual_risk_level = None
+
+
+def apply_control_residual(scenario: ThreatScenario) -> ControlEffect:
+    """Derive the residual from the linked controls when one has a CSF function.
+
+    Decisions 20261129-1300 / -1305 / -1310: residual = inherent minus the
+    strongest control per axis, never below 1. Without a classified control
+    the residual stays manual and is left untouched.
+    """
+
+    effect = control_effect(scenario.controls)
+    if effect.applies:
+        scenario.residual_likelihood = apply_reduction(scenario.likelihood or 1, effect.likelihood_reduction)
+        scenario.residual_impact = apply_reduction(scenario.impact_score or 1, effect.impact_reduction)
+        apply_residual_risk_score(scenario)
+    return effect
 
 
 def user_choices(include_blank: bool = True) -> list[tuple[str, str]]:

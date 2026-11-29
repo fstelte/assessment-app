@@ -20,7 +20,7 @@ The scaffold application consolidates entity models from the legacy `bia_app` an
 
 ## CSA Domain
 
-- `Control`: control catalogue entry (ISO 27002 etc.).
+- `Control`: control catalogue entry (ISO 27002 etc.). `function` is the optional NIST CSF 2.0 function (`govern` | `identify` | `protect` | `detect` | `respond` | `recover`, NULL = not classified). It decides which residual a linked control lowers: Govern/Identify/Protect/Detect the likelihood, Respond/Recover the impact.
 - `AssessmentTemplate`: question-set JSON for controls with versioning.
 - `Assessment`: lifecycle of a self-assessment including ratings and comments. `mode` (`standard` | `deoe`, default `standard`) is chosen when the assessment is started or assigned and decides how it is answered.
 - `AssessmentAssignment`: many-to-many assignments between assessments and users.
@@ -32,6 +32,7 @@ The scaffold application consolidates entity models from the legacy `bia_app` an
 ## Risk Domain
 
 - `Risk`: captures title, description, discovery date, impact/chance enums, treatment strategy, and (when mitigating) one or more CSA `Control` references stored in the `risk_control_links` join table. Risks also link to one or more BIA `Component` records via `risk_component_links` and expose helper methods that translate the weighted score to a configured severity.
+- Residual from controls: when a standalone risk (no `ThreatScenario.risk_id` points to it) links a control with a `function`, `residual_chance` / `residual_impact` are computed as the inherent weight minus the strongest control's reduction per axis (0, 1 or 2 from the control's latest reviewed D/E/OE assessment), never below 1. Threat-linked risks get the scenario's residual through the sync. Logic in `scaffold/apps/csa/services/control_effect.py` and `risk.services.apply_control_residual`; recalculation in `risk.services.recalculate_residuals_for_controls`.
 - `RiskImpactAreaLink`: stores the selected business impact areas (Operational, Financial, Regulatory, Human & Safety, Privacy) per risk with uniqueness enforced per pair.
 - `RiskSeverityThreshold`: administrator-managed ranges that map numeric scores to severities (`low`, `moderate`, `high`, `critical`). Defaults seed values that cover the 1-25 score space but can be adjusted without code changes.
 - Admin panel routes under `/admin/risks` provide CRUD management for risks, while `/admin/risk-thresholds` lets privileged users update the severity ranges without touching migrations.
@@ -55,7 +56,7 @@ The scaffold application consolidates entity models from the legacy `bia_app` an
 - `ThreatModel`: top-level container for a threat model, scoped with a title, description, scope narrative, and optional owner. Supports archiving. Now carries a `methodology` field (`STRIDE`, `PASTA`, `LINDDUN`, `OWASP`) and an optional `bootstrap_source_model_id` for one-way traceability when a PASTA model is created from an existing STRIDE model.
 - `ThreatModelAsset`: assets within a model (components, data flows, trust boundaries, external entities, data stores), ordered by position.
 - `ThreatScenario`: core record per identified threat. Captures STRIDE-LM category, likelihood (1-5), impact (1-5), computed risk score and level (`low`/`medium`/`high`/`critical`), treatment option (`accept`/`mitigate`/`transfer`/`avoid`), residual risk breakdown (likelihood, impact, score, level), affected CIA aspects, lifecycle status (`identified` → `analysed` → `mitigated` → `accepted` → `closed`), and optional links to BIA `Component` records and CSA `Control` entries via the `threat_scenario_controls` join table.
-- `threat_scenario_controls`: many-to-many join between `ThreatScenario` and CSA `Control`.
+- `threat_scenario_controls`: many-to-many join between `ThreatScenario` and CSA `Control`. When a linked control has a CSF `function`, `residual_likelihood` / `residual_impact` are computed from it (see the Risk Domain) instead of entered by hand (`threat.services.apply_control_residual`).
 
 ### PASTA Workflow Models
 

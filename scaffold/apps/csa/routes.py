@@ -528,6 +528,15 @@ def view_assessment(assessment_id: int):
         if action == "approve":
             assessment.mark_reviewed()
             assessment.review_comment = review_comment
+            if assessment.mode is AssessmentMode.DEOE:
+                # New evidence: update the residuals of linked threats and risks
+                # (decision 20261129-1311). Lazy import: risk depends on csa.
+                from ..risk.services import recalculate_residuals_for_controls
+
+                db.session.flush()
+                recalculate_residuals_for_controls(
+                    [assessment.template.control_id], trigger={"assessment_id": assessment.id}
+                )
             db.session.commit()
             flash(_("csa.flash.review_approved"), "success")
         elif action == "return":

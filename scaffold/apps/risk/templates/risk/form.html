@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/forms.html" import render_field_with_help %}
 {% from "partials/asset_picker.html" import asset_picker with context %}
+{% from "partials/control_effect.html" import control_effect_panel, function_badge %}
 {% block title %}
 {% if form_mode == 'edit' %}
   {{ _('Edit risk') }}
@@ -321,6 +322,7 @@ body[data-theme="dark"] .risk-control-preview {
         {{ render_field_with_help(form.residual_impact, class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30") }}
         {{ render_field_with_help(form.residual_chance, class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30") }}
         <p class="text-xs text-[var(--color-muted)] -mt-2 mb-4">{{ _('risk.residual.help') }}</p>
+        {{ control_effect_panel(effect) }}
         {{ render_field_with_help(form.impact_areas, class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", multiple=True) }}
       </section>
 
@@ -381,6 +383,7 @@ body[data-theme="dark"] .risk-control-preview {
                        {% if value in (form.csa_control_ids.data or []) %}checked{% endif %}
                        {% if form.managed_by_threat %}disabled{% endif %}
                        class="h-4 w-4 rounded border-[var(--color-border)] text-primary-600 focus:ring-primary-500">
+                {{ function_badge((form.csa_control_ids.function_by_id or {}).get(value)) }}
                 <span class="text-sm text-[var(--color-text)]">{{ label }}</span>
               </label>
             {% endfor %}

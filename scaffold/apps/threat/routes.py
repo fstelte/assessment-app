@@ -23,6 +23,7 @@ from ...core.i18n import gettext as _
 from ...extensions import db
 from ..bia.models import Component as BiaComponent, ContextScope
 from ..csa.models import Control
+from ..csa.services import control_effect
 from ..identity.models import ROLE_ADMIN, ROLE_ASSESSMENT_MANAGER
 from .forms import (
     ThreatLibraryEntryForm,
@@ -62,7 +63,7 @@ from .models import (
     ThreatScenario,
     TreatmentOption,
 )
-from .services import apply_residual_risk_score, apply_risk_score, export_scenarios_csv, set_scenario_assets, set_scenario_stride_categories, sync_scenario_to_risk, user_choices, initialize_pasta_stages, evaluate_stage_progression, trigger_revalidation_for_stage, bootstrap_pasta_from_stride, export_pasta_findings_csv, apply_pasta_conclusion_scores, publish_pasta_conclusion_to_risk, export_pasta_findings_csv_with_scores
+from .services import apply_control_residual, apply_residual_risk_score, apply_risk_score, export_scenarios_csv, set_scenario_assets, set_scenario_stride_categories, sync_scenario_to_risk, user_choices, initialize_pasta_stages, evaluate_stage_progression, trigger_revalidation_for_stage, bootstrap_pasta_from_stride, export_pasta_findings_csv, apply_pasta_conclusion_scores, publish_pasta_conclusion_to_risk, export_pasta_findings_csv_with_scores
 from ..ssp.services import sync_mitigation_to_poam, sync_scenario_controls_to_ssp
 
 bp = Blueprint(
@@ -100,11 +101,18 @@ def _configure_scenario_form(form: ThreatScenarioForm, threat_model: ThreatModel
     form.asset_id.choices = asset_choices
     form.asset_ids.choices = [(str(a.id), a.name) for a in threat_model.assets]
     form.owner_id.choices = user_choices()
-    control_choices = [
-        (str(c.id), f"{c.domain}")
-        for c in Control.query.order_by(Control.domain).all()
-    ]
-    form.csa_control_ids.choices = control_choices
+    controls = Control.query.order_by(Control.domain).all()
+    form.csa_control_ids.choices = [(str(c.id), f"{c.domain}") for c in controls]
+    # Shown as a CSF badge next to each picker option.
+    form.csa_control_ids.function_by_id = {str(c.id): c.function for c in controls}
+
+
+def _form_control_effect(form: ThreatScenarioForm):
+    """Effect of the controls currently selected on the form (for the breakdown panel)."""
+
+    selected_ids = [int(v) for v in (form.csa_control_ids.data or []) if str(v).isdigit()]
+    controls = Control.query.filter(Control.id.in_(selected_ids)).all() if selected_ids else []
+    return control_effect(controls)
 
 
 # ---------------------------------------------------------------------------
@@ -898,6 +906,7 @@ def scenario_new(model_id: int):
         apply_risk_score(scenario)
         apply_residual_risk_score(scenario)
         _attach_controls(scenario, form)
+        apply_control_residual(scenario)
         db.session.add(scenario)
         db.session.flush()
 
@@ -931,7 +940,9 @@ def scenario_new(model_id: int):
         db.session.commit()
         flash(_("threat.flash.scenario_created"), "success")
         return redirect(url_for("threat.model_detail", model_id=model.id))
-    return render_template("threat/scenario_form.html", form=form, model=model, scenario=None)
+    return render_template(
+        "threat/scenario_form.html", form=form, model=model, scenario=None, effect=_form_control_effect(form)
+    )
 
 
 @bp.route("/<int:model_id>/scenarios/<int:scenario_id>")
@@ -948,6 +959,7 @@ def scenario_detail(model_id: int, scenario_id: int):
         scenario=scenario,
         RiskLevel=RiskLevel,
         ScenarioStatus=ScenarioStatus,
+        effect=control_effect(scenario.controls),
     )
 
 
@@ -1009,8 +1021,12 @@ def scenario_edit(model_id: int, scenario_id: int):
         scenario.likelihood = int(form.likelihood.data)
         scenario.impact_score = int(form.impact_score.data)
         scenario.treatment = TreatmentOption(form.treatment.data) if form.treatment.data else None
-        scenario.residual_likelihood = int(form.residual_likelihood.data) if form.residual_likelihood.data else None
-        scenario.residual_impact = int(form.residual_impact.data) if form.residual_impact.data else None
+        # Computed residual selects are disabled and not posted; keep the stored
+        # values then, so they are the starting point once the form is manual again.
+        if "residual_likelihood" in request.form:
+            scenario.residual_likelihood = int(form.residual_likelihood.data) if form.residual_likelihood.data else None
+        if "residual_impact" in request.form:
+            scenario.residual_impact = int(form.residual_impact.data) if form.residual_impact.data else None
         scenario.status = ScenarioStatus(form.status.data)
         scenario.owner_id = int(form.owner_id.data) if form.owner_id.data else None
         scenario.library_entry_id = int(form.library_entry_id.data) if form.library_entry_id.data else None
@@ -1019,6 +1035,7 @@ def scenario_edit(model_id: int, scenario_id: int):
         apply_risk_score(scenario)
         apply_residual_risk_score(scenario)
         _attach_controls(scenario, form)
+        apply_control_residual(scenario)
 
         # Plural asset assignments (US1) — only update when field was submitted
         selected_asset_ids = [int(v) for v in (form.asset_ids.data or []) if v]
@@ -1049,7 +1066,9 @@ def scenario_edit(model_id: int, scenario_id: int):
         db.session.commit()
         flash(_("threat.flash.scenario_updated"), "success")
         return redirect(url_for("threat.scenario_detail", model_id=model.id, scenario_id=scenario.id))
-    return render_template("threat/scenario_form.html", form=form, model=model, scenario=scenario)
+    return render_template(
+        "threat/scenario_form.html", form=form, model=model, scenario=scenario, effect=_form_control_effect(form)
+    )
 
 
 @bp.route("/<int:model_id>/scenarios/<int:scenario_id>/sync-risk", methods=["POST"])
@@ -1364,7 +1383,9 @@ def scenario_new_from_library(model_id: int, entry_id: int):
         form.methodology.data = "LINDDUN"
     elif entry.framework and "OWASP" in entry.framework.name:
         form.methodology.data = "OWASP"
-    return render_template("threat/scenario_form.html", form=form, model=model, scenario=None)
+    return render_template(
+        "threat/scenario_form.html", form=form, model=model, scenario=None, effect=_form_control_effect(form)
+    )
 
 
 # ---------------------------------------------------------------------------

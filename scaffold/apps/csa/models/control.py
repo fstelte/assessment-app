@@ -3,10 +3,28 @@
 from __future__ import annotations
 
 import copy
+import enum
 from typing import Any, Dict
 
 from ....extensions import db
 from ...identity.models import TimestampMixin
+from .assessment import EnumValueType
+
+
+class CsfFunction(enum.Enum):
+    """NIST CSF 2.0 function of a control (decision 20261129-1312)."""
+
+    GOVERN = "govern"
+    IDENTIFY = "identify"
+    PROTECT = "protect"
+    DETECT = "detect"
+    RESPOND = "respond"
+    RECOVER = "recover"
+
+
+# Which residual axis a control lowers (decision 20261129-1305).
+LIKELIHOOD_FUNCTIONS = frozenset({CsfFunction.GOVERN, CsfFunction.IDENTIFY, CsfFunction.PROTECT, CsfFunction.DETECT})
+IMPACT_FUNCTIONS = frozenset({CsfFunction.RESPOND, CsfFunction.RECOVER})
 
 
 DEFAULT_QUESTION_SET: Dict[str, Any] = {
@@ -46,6 +64,8 @@ class Control(TimestampMixin, db.Model):
     section = db.Column(db.String(120), nullable=True)
     domain = db.Column(db.String(255), unique=True, nullable=False, index=True)
     description = db.Column(db.Text)
+    # NULL means not classified; such a control never lowers a residual.
+    function = db.Column(EnumValueType(CsfFunction, name="csa_control_function"), nullable=True)
 
     owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
 

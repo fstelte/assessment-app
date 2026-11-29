@@ -15,6 +15,7 @@ from ...core.i18n import gettext as _
 from ...extensions import db
 from ..bia.models import Component, ContextScope
 from ..csa.models import Control
+from ..csa.services import ControlEffect, apply_reduction, control_effect
 from ..identity.models import User
 from .models import (
     CHANCE_WEIGHTS,
@@ -243,6 +244,10 @@ def configure_risk_form(
     form.treatment_owner_id.choices = treatment_owner_choices()
     if hasattr(form, "csa_control_ids"):
         form.csa_control_ids.choices = control_choices(include_blank=False)
+        # Shown as a CSF badge next to each picker option.
+        form.csa_control_ids.function_by_id = {
+            str(control_id): function for control_id, function in db.session.query(Control.id, Control.function)
+        }
 
     if extra_components:
         existing_ids = {choice[0] for choice in form.component_ids.choices}
@@ -341,6 +346,40 @@ def thresholds_overlap(thresholds: list[RiskSeverityThreshold]) -> bool:
 
 _IMPACT_WEIGHT_INDEX = {weight: impact for impact, weight in IMPACT_WEIGHTS.items()}
 _CHANCE_WEIGHT_INDEX = {weight: chance for chance, weight in CHANCE_WEIGHTS.items()}
+
+
+def is_threat_linked(risk: Risk) -> bool:
+    """True when a threat scenario owns this risk (its residual comes from the sync)."""
+
+    if risk.id is None:
+        return False
+    from ..threat.models import ThreatScenario  # lazy: threat imports risk
+
+    return db.session.query(ThreatScenario.id).filter(ThreatScenario.risk_id == risk.id).first() is not None
+
+
+def apply_control_residual(risk: Risk) -> ControlEffect:
+    """Derive a standalone risk's residual from its controls (decisions 20261129-1305/-1310).
+
+    Threat-linked risks are left alone: they get the scenario's computed
+    residual through the sync. Without a classified control nothing changes.
+    """
+
+    if is_threat_linked(risk):
+        return ControlEffect()
+    return _apply_risk_control_residual(risk)
+
+
+def _apply_risk_control_residual(risk: Risk) -> ControlEffect:
+    effect = control_effect(risk.controls)
+    if effect.applies:
+        risk.residual_chance = _CHANCE_WEIGHT_INDEX[
+            apply_reduction(CHANCE_WEIGHTS[risk.chance], effect.likelihood_reduction)
+        ]
+        risk.residual_impact = _IMPACT_WEIGHT_INDEX[
+            apply_reduction(IMPACT_WEIGHTS[risk.impact], effect.impact_reduction)
+        ]
+    return effect
 
 
 class RiskValidationError(ValueError):
@@ -472,6 +511,70 @@ def apply_payload_to_risk(risk: Risk, payload: Mapping[str, object] | None) -> N
         setattr(risk, field, value)
     if "mitigated" in payload:
         risk.mitigated_at = (risk.mitigated_at or datetime.now(UTC)) if mitigated else None
+    # Last, so a posted residual never overrides a computed one.
+    apply_control_residual(risk)
+
+
+def recalculate_residuals_for_controls(control_ids: Iterable[int], *, trigger: Mapping[str, object]) -> int:
+    """Recompute every residual that depends on these controls (decision 20261129-1311).
+
+    Covers non-archived threat scenarios (then synced to their risk) and open
+    standalone risks. Each changed record gets a
+    ``residual_recalculated_from_controls`` audit event naming ``trigger``.
+    Returns the number of changed records. The caller commits.
+    """
+
+    from ...core.audit import log_event
+    from ..threat.models import ThreatScenario  # lazy: threat imports risk
+    from ..threat.services import apply_control_residual as apply_scenario_control_residual
+    from ..threat.services import sync_scenario_to_risk
+
+    ids = {int(control_id) for control_id in control_ids}
+    if not ids:
+        return 0
+    changed = 0
+
+    scenarios = ThreatScenario.query.filter(
+        ThreatScenario.is_archived.is_(False),
+        ThreatScenario.controls.any(Control.id.in_(ids)),
+    ).all()
+    for scenario in scenarios:
+        before = [scenario.residual_likelihood, scenario.residual_impact]
+        apply_scenario_control_residual(scenario)
+        after = [scenario.residual_likelihood, scenario.residual_impact]
+        if before != after:
+            sync_scenario_to_risk(scenario)
+            log_event(
+                action="residual_recalculated_from_controls",
+                entity_type="threat_scenario",
+                entity_id=scenario.id,
+                details={"trigger": dict(trigger), "before": before, "after": after},
+            )
+            changed += 1
+
+    linked_risk_ids = {
+        risk_id for (risk_id,) in db.session.query(ThreatScenario.risk_id).filter(ThreatScenario.risk_id.isnot(None))
+    }
+    risks = Risk.query.filter(Risk.closed_at.is_(None), Risk.controls.any(Control.id.in_(ids))).all()
+    for risk in risks:
+        if risk.id in linked_risk_ids:
+            continue
+        before = [_enum_value(risk.residual_chance), _enum_value(risk.residual_impact)]
+        _apply_risk_control_residual(risk)
+        after = [_enum_value(risk.residual_chance), _enum_value(risk.residual_impact)]
+        if before != after:
+            log_event(
+                action="residual_recalculated_from_controls",
+                entity_type="risk",
+                entity_id=risk.id,
+                details={"trigger": dict(trigger), "before": before, "after": after},
+            )
+            changed += 1
+    return changed
+
+
+def _enum_value(value: enum.Enum | None) -> str | None:
+    return value.value if value is not None else None
 
 
 def serialize_risk(risk: Risk, thresholds: Sequence[RiskSeverityThreshold] | None = None) -> dict[str, object]:

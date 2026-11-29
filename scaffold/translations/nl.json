@@ -1527,6 +1527,38 @@
         "required": "Rol-ID ontbreekt.",
         "submit": "Verwijderen"
       }
+    },
+    "controls": {
+      "function": {
+        "label": "CSF-functie",
+        "help": "NIST CSF 2.0-functie. Besturen-, Identificeren-, Beschermen- en Detecteren-maatregelen verlagen de restkans van gekoppelde dreigingen en risico's; Reageren- en Herstellen-maatregelen verlagen de restimpact.",
+        "none": "Niet ingedeeld",
+        "govern": "Besturen",
+        "identify": "Identificeren",
+        "protect": "Beschermen",
+        "detect": "Detecteren",
+        "respond": "Reageren",
+        "recover": "Herstellen"
+      },
+      "function_badge": {
+        "govern": "GV",
+        "identify": "ID",
+        "protect": "PR",
+        "detect": "DE",
+        "respond": "RS",
+        "recover": "RC"
+      },
+      "effect": {
+        "title": "Restrisico berekend uit gekoppelde maatregelen",
+        "help": "Inherente waarde min de sterkste gekoppelde maatregel per as, op basis van de laatst beoordeelde Opzet / Bestaan / Werking-beoordeling. Nooit lager dan 1. Wordt herberekend bij opslaan en bij het beoordelen van een assessment.",
+        "likelihood": "Kans",
+        "impact": "Impact",
+        "level_2": "opzet, bestaan en werking",
+        "level_1": "opzet en bestaan",
+        "level_0": "alleen opzet, of geen beoordeelde O/B/W-beoordeling",
+        "no_likelihood_control": "Geen gekoppelde Besturen-, Identificeren-, Beschermen- of Detecteren-maatregel",
+        "no_impact_control": "Geen gekoppelde Reageren- of Herstellen-maatregel"
+      }
     }
   },
   "admin": {
@@ -1715,7 +1747,8 @@
         "templates": "Sjablonen",
         "actions": "Acties",
         "empty": "Nog geen controls beschikbaar.",
-        "no_description": "Geen omschrijving beschikbaar."
+        "no_description": "Geen omschrijving beschikbaar.",
+        "function": "Functie"
       },
       "flash": {
         "created": "Control {domain} aangemaakt.",

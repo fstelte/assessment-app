@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/control_effect.html" import control_effect_panel %}
 {% block title %}{{ scenario.title }}{% endblock %}
 {% block extra_css %}
 <style nonce="{{ csp_nonce }}">
@@ -216,6 +217,7 @@ body[data-theme="dark"] .threat-panel {
           {% endfor %}
         </div>
       </div>
+      {{ control_effect_panel(effect) }}
     {% endif %}
 
     {% if scenario.library_entry %}

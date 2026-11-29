@@ -35,6 +35,18 @@ When an assessment is started (`/csa/assessments/start`) or assigned (`/csa/asse
 
 Who can start, assign, review or export assessments is the same for both methods.
 
+### Controls lower residual risk
+
+Each control can have a NIST CSF 2.0 **function**, set in `/admin/controls` or by the importer (`"function": "Protect"` in JSON, a `function Protect` line in the NIST text format). The bundled ISO 27002 and NIST 800-53 datasets include one for every control.
+
+When a threat scenario or a standalone risk links a control that has a function, its **residual** likelihood and impact are computed instead of entered by hand:
+
+- **Govern, Identify, Protect, Detect** controls lower the likelihood; **Respond, Recover** controls lower the impact.
+- The amount comes from the control's latest **reviewed** D/E/OE assessment: design only = 0, design + existence = 1, design + existence + operating effectiveness = 2. Counting stops at the first No. Standard-method or unreviewed assessments give 0.
+- Per axis the strongest linked control counts (at most 2), and the residual never drops below 1.
+- The residual fields become read-only and a panel shows which control gave which reduction. Without a control that has a function, the residual stays manual.
+- Residuals are recalculated when the scenario or risk is saved, when a D/E/OE assessment is approved, and when a control's function changes. A change can reset the risk owner's approval.
+
 ## Risk Assessment Workspace
 
 - `/risk` exposes a dashboard for administrators and assessment managers showing weighted scores, severity pills, treatment owners, CSA control summaries, and component coverage across every recorded risk.
