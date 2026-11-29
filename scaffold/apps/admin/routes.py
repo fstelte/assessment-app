@@ -58,6 +58,7 @@ from ..risk.models import (
 )
 from ..risk.services import (
     apply_control_residual,
+    recalculate_residuals_for_controls,
     _load_threshold_dicts,
     configure_risk_form,
     determine_severity as determine_risk_severity,
@@ -218,6 +219,7 @@ def controls():
         dataset = (request.form.get("dataset") or "iso").strip().lower()
         try:
             stats = import_controls_from_builtin(dataset)
+            _recalculate_after_import(stats, source=dataset)
         except FileNotFoundError:
             flash(_("admin.controls.flash.dataset_missing"), "danger")
         except ValueError as exc:
@@ -257,6 +259,7 @@ def controls():
                 return redirect(url_for("admin.controls"))
 
         stats = import_controls_from_mapping(payload)
+        _recalculate_after_import(stats, source="file")
         flash(
             _(
                 "csa.flash.import_result",
@@ -278,6 +281,14 @@ def controls():
         has_controls=total_controls > 0,
         control_stats=control_stats,
     )
+
+
+def _recalculate_after_import(stats, *, source: str) -> None:
+    """Controls whose function changed in an import move their linked residuals."""
+
+    if stats.changed_function_ids:
+        recalculate_residuals_for_controls(stats.changed_function_ids, trigger={"control_import": source})
+        db.session.commit()
 
 
 @bp.route("/controls/delete-bulk", methods=["POST"])
@@ -432,7 +443,11 @@ def update_control(control_id: int):
     metadata = build_control_metadata(name=name, section=code, description=description)
     upsert_control(metadata, target=control)
     # Set explicitly so an admin can also clear it (the importer never clears).
+    previous_function = control.function
     control.function = CsfFunction(form.function.data) if form.function.data else None
+    if control.function is not previous_function:
+        db.session.flush()
+        recalculate_residuals_for_controls([control.id], trigger={"control_id": control.id})
     db.session.commit()
     flash(_("admin.controls.flash.updated", domain=control.domain), "success")
     return redirect(url_for("admin.controls"))

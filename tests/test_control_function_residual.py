@@ -725,3 +725,124 @@ def test_admin_risk_form_computes_residual(app, admin_client, path):
         admin_client.post(f"/admin/risks/{_only_risk().id}", data=data)
 
     assert _only_risk().residual_chance is RiskChance.UNLIKELY
+
+
+# ---------------------------------------------------------------------------
+# Task 8: recalculation trigger (CSA review, function edit, import)
+# ---------------------------------------------------------------------------
+
+
+def _scenario_with_control(admin_client, control, **form):
+    model, asset = _threat_model_with_asset()
+    admin_client.post(f"/threat/{model.id}/scenarios/new", data=_scenario_form(asset, [control], **form))
+    return _only_scenario()
+
+
+def _recalc_events(entity_type: str):
+    return AuditLog.query.filter_by(event_type="residual_recalculated_from_controls", target_type=entity_type).all()
+
+
+def test_approving_deoe_assessment_recalculates_scenario_and_risk(app, admin_client):
+    from scaffold.apps.risk.models import RiskChance
+
+    control = _control("MFA", CsfFunction.PROTECT)
+    scenario = _scenario_with_control(admin_client, control)
+    assert scenario.residual_likelihood == 4  # no reviewed assessment yet
+    pending = _assess(control, "yyy", status=AssessmentStatus.SUBMITTED)
+
+    response = admin_client.post(
+        f"/csa/assessments/{pending.id}", data={"review_action": "approve", "comment": "ok"}
+    )
+
+    assert response.status_code == 302
+    scenario = _only_scenario()
+    assert db.session.get(Assessment, pending.id).status is AssessmentStatus.REVIEWED
+    assert scenario.residual_likelihood == 2
+    assert scenario.linked_risk.residual_chance is RiskChance.UNLIKELY
+    (event,) = _recalc_events("threat_scenario")
+    assert event.payload["trigger"] == {"assessment_id": pending.id}
+
+
+def test_approving_standard_assessment_changes_nothing(app, admin_client):
+    control = _control("MFA", CsfFunction.PROTECT)
+    _scenario_with_control(admin_client, control)
+    pending = _assess(control, "yyy", status=AssessmentStatus.SUBMITTED, mode=AssessmentMode.STANDARD)
+
+    admin_client.post(f"/csa/assessments/{pending.id}", data={"review_action": "approve", "comment": "ok"})
+
+    assert _only_scenario().residual_likelihood == 4
+    assert _recalc_events("threat_scenario") == []
+
+
+def test_recalculation_resets_risk_owner_approval(app, admin_client):
+    from scaffold.apps.risk.models import RiskApprovalStatus
+    from scaffold.apps.risk.services import recalculate_residuals_for_controls
+
+    component = _component()
+    control = _assessed("MFA", CsfFunction.PROTECT, "yyn")
+    admin_client.post("/risk/new", data=_risk_form(component, [control]))
+    risk = _only_risk()
+    risk.approval_status = RiskApprovalStatus.APPROVED
+    db.session.commit()
+    _assess(control, "yyy")
+
+    assert recalculate_residuals_for_controls([control.id], trigger={"assessment_id": 0}) == 1
+    db.session.commit()
+
+    risk = _only_risk()
+    assert risk.approval_status is None
+    (event,) = _recalc_events("risk")
+    assert event.payload["before"] == ["possible", "major"] and event.payload["after"] == ["unlikely", "major"]
+
+
+def test_recalculation_skips_archived_scenarios_and_closed_risks(app, admin_client):
+    from scaffold.apps.risk.services import recalculate_residuals_for_controls
+
+    component = _component()
+    control = _control("MFA", CsfFunction.PROTECT)
+    scenario = _scenario_with_control(admin_client, control)
+    scenario.is_archived = True
+    admin_client.post("/risk/new", data=_risk_form(component, [control], title="Standalone"))
+    from scaffold.apps.risk.models import Risk
+
+    standalone = Risk.query.filter_by(title="Standalone").one()
+    standalone.closed_at = datetime.now(UTC)
+    db.session.commit()
+    _assess(control, "yyy")
+
+    assert recalculate_residuals_for_controls([control.id], trigger={"assessment_id": 0}) == 0
+
+
+def test_admin_function_edit_recalculates(app, admin_client):
+    control = _assessed("MFA", None, "yyy")
+    scenario = _scenario_with_control(admin_client, control, residual_likelihood="4", residual_impact="4")
+    assert scenario.residual_likelihood == 4  # manual
+
+    admin_client.post(
+        f"/admin/controls/{control.id}/update",
+        data={"control_id": control.id, "name": "MFA", "code": "MFA", "function": "protect"},
+    )
+
+    assert _only_scenario().residual_likelihood == 2
+    (event,) = _recalc_events("threat_scenario")
+    assert event.payload["trigger"] == {"control_id": control.id}
+
+
+def test_import_with_changed_function_recalculates(app, admin_client):
+    import io
+    import json
+
+    control = _assessed("MFA", None, "yyy")
+    _scenario_with_control(admin_client, control, residual_likelihood="4", residual_impact="4")
+    payload = {"controls": [{"id": "MFA", "section": "MFA", "function": "protect"}]}
+
+    admin_client.post(
+        "/admin/controls",
+        data={"data_file": (io.BytesIO(json.dumps(payload).encode()), "controls.json")},
+        content_type="multipart/form-data",
+    )
+
+    assert db.session.get(Control, control.id).function is CsfFunction.PROTECT
+    assert _only_scenario().residual_likelihood == 2
+    (event,) = _recalc_events("threat_scenario")
+    assert event.payload["trigger"] == {"control_import": "file"}
