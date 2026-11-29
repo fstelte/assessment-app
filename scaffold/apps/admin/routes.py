@@ -57,6 +57,7 @@ from ..risk.models import (
     RiskTreatmentOption,
 )
 from ..risk.services import (
+    apply_control_residual,
     _load_threshold_dicts,
     configure_risk_form,
     determine_severity as determine_risk_severity,
@@ -1307,6 +1308,7 @@ def create_risk():
                     risk.discovered_on = date.today()
                 risk.components = components
                 risk.controls = controls or []
+                apply_control_residual(risk)
                 set_impact_areas(risk, form.impact_areas.data or [])
                 db.session.add(risk)
                 db.session.flush()
@@ -1448,6 +1450,7 @@ def edit_risk(risk_id: int):
                 risk.treatment_owner_id = optional_int(form.treatment_owner_id.data)
                 risk.components = components
                 risk.controls = controls or []
+                apply_control_residual(risk)
                 set_impact_areas(risk, form.impact_areas.data or [])
                 db.session.flush()
                 log_event(

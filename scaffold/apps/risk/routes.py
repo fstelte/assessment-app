@@ -15,6 +15,7 @@ from ...core.i18n import gettext as _
 from ...extensions import db
 from ..bia.models import Component, ContextScope
 from ..csa.models import Control
+from ..csa.services import control_effect
 from ..identity.models import ROLE_ADMIN, ROLE_ASSESSMENT_MANAGER
 from .forms import RiskApprovalForm, RiskForm, RiskActionForm
 from .models import (
@@ -29,6 +30,7 @@ from .models import (
     RiskTreatmentOption,
 )
 from .services import (
+    apply_control_residual,
     configure_risk_form,
     determine_severity,
     load_thresholds,
@@ -151,8 +153,25 @@ def _apply_residual_fields(form: RiskForm, risk: Risk) -> None:
         risk.mitigated_at = risk.mitigated_at or datetime.now(UTC)
     else:
         risk.mitigated_at = None
-    risk.residual_impact = RiskImpact(form.residual_impact.data) if form.residual_impact.data else None
-    risk.residual_chance = RiskChance(form.residual_chance.data) if form.residual_chance.data else None
+    # Computed residual selects are disabled and not posted; keep the stored
+    # values then, so they are the starting point once the form is manual again.
+    if "residual_impact" in request.form:
+        risk.residual_impact = RiskImpact(form.residual_impact.data) if form.residual_impact.data else None
+    if "residual_chance" in request.form:
+        risk.residual_chance = RiskChance(form.residual_chance.data) if form.residual_chance.data else None
+    apply_control_residual(risk)
+
+
+def _form_control_effect(form: RiskForm):
+    """Effect of the controls selected on the form; disables the residual selects when computed."""
+
+    selected_ids = [int(v) for v in (form.csa_control_ids.data or []) if str(v).isdigit()]
+    controls = Control.query.filter(Control.id.in_(selected_ids)).all() if selected_ids else []
+    effect = control_effect(controls)
+    if effect.applies:
+        for field in (form.residual_impact, form.residual_chance):
+            field.render_kw = {**(field.render_kw or {}), "disabled": True}
+    return effect
 
 
 def _residual_audit_details(risk: Risk) -> dict[str, object]:
@@ -425,6 +444,7 @@ def create():
         score=None,
         severity=None,
         RiskTreatmentOption=RiskTreatmentOption,
+        effect=_form_control_effect(form),
     )
 
 
@@ -561,6 +581,8 @@ def edit(risk_id: int):
         RiskTreatmentOption=RiskTreatmentOption,
         approval=_approval_panel(risk),
         action_form=RiskActionForm(),
+        # Threat-linked risks show the scenario's residual; no breakdown here.
+        effect=None if linked_scenario else _form_control_effect(form),
     )
 
 

@@ -15,6 +15,7 @@ from ...core.i18n import gettext as _
 from ...extensions import db
 from ..bia.models import Component, ContextScope
 from ..csa.models import Control
+from ..csa.services import ControlEffect, apply_reduction, control_effect
 from ..identity.models import User
 from .models import (
     CHANCE_WEIGHTS,
@@ -243,6 +244,10 @@ def configure_risk_form(
     form.treatment_owner_id.choices = treatment_owner_choices()
     if hasattr(form, "csa_control_ids"):
         form.csa_control_ids.choices = control_choices(include_blank=False)
+        # Shown as a CSF badge next to each picker option.
+        form.csa_control_ids.function_by_id = {
+            str(control_id): function for control_id, function in db.session.query(Control.id, Control.function)
+        }
 
     if extra_components:
         existing_ids = {choice[0] for choice in form.component_ids.choices}
@@ -341,6 +346,36 @@ def thresholds_overlap(thresholds: list[RiskSeverityThreshold]) -> bool:
 
 _IMPACT_WEIGHT_INDEX = {weight: impact for impact, weight in IMPACT_WEIGHTS.items()}
 _CHANCE_WEIGHT_INDEX = {weight: chance for chance, weight in CHANCE_WEIGHTS.items()}
+
+
+def is_threat_linked(risk: Risk) -> bool:
+    """True when a threat scenario owns this risk (its residual comes from the sync)."""
+
+    if risk.id is None:
+        return False
+    from ..threat.models import ThreatScenario  # lazy: threat imports risk
+
+    return db.session.query(ThreatScenario.id).filter(ThreatScenario.risk_id == risk.id).first() is not None
+
+
+def apply_control_residual(risk: Risk) -> ControlEffect:
+    """Derive a standalone risk's residual from its controls (decisions 20261129-1305/-1310).
+
+    Threat-linked risks are left alone: they get the scenario's computed
+    residual through the sync. Without a classified control nothing changes.
+    """
+
+    if is_threat_linked(risk):
+        return ControlEffect()
+    effect = control_effect(risk.controls)
+    if effect.applies:
+        risk.residual_chance = _CHANCE_WEIGHT_INDEX[
+            apply_reduction(CHANCE_WEIGHTS[risk.chance], effect.likelihood_reduction)
+        ]
+        risk.residual_impact = _IMPACT_WEIGHT_INDEX[
+            apply_reduction(IMPACT_WEIGHTS[risk.impact], effect.impact_reduction)
+        ]
+    return effect
 
 
 class RiskValidationError(ValueError):
@@ -472,6 +507,8 @@ def apply_payload_to_risk(risk: Risk, payload: Mapping[str, object] | None) -> N
         setattr(risk, field, value)
     if "mitigated" in payload:
         risk.mitigated_at = (risk.mitigated_at or datetime.now(UTC)) if mitigated else None
+    # Last, so a posted residual never overrides a computed one.
+    apply_control_residual(risk)
 
 
 def serialize_risk(risk: Risk, thresholds: Sequence[RiskSeverityThreshold] | None = None) -> dict[str, object]:

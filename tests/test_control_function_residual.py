@@ -50,6 +50,7 @@ def app():
             "scaffold.apps.bia",
             "scaffold.apps.csa",
             "scaffold.apps.risk",
+            "scaffold.apps.risk.api",
             "scaffold.apps.ssp",
             "scaffold.apps.template",
             "scaffold.apps.threat",
@@ -564,3 +565,163 @@ def test_threat_removing_last_classified_control_keeps_computed_values(app, admi
     assert "data-control-effect" not in admin_client.get(
         f"/threat/{model.id}/scenarios/{scenario.id}/edit"
     ).get_data(as_text=True)
+
+
+# ---------------------------------------------------------------------------
+# Task 7: standalone risk computed residual (risk form, admin form, API)
+# ---------------------------------------------------------------------------
+
+
+def _component():
+    from scaffold.apps.bia.models import Component, ContextScope
+
+    scope = ContextScope(name="Payroll", risk_assessment_human=True)
+    db.session.add(scope)
+    db.session.flush()
+    component = Component(name="Payroll DB", context_scope_id=scope.id)
+    db.session.add(component)
+    db.session.commit()
+    return component
+
+
+def _risk_form(component, controls, **overrides) -> dict:
+    data = {
+        "title": "Payroll exposure",
+        "description": "Payroll data could leak.",
+        "discovered_on": datetime.now(UTC).date().isoformat(),
+        "impact": "major",
+        "chance": "likely",
+        "impact_areas": ["privacy"],
+        "component_ids": [str(component.id)],
+        "treatment": "mitigate",
+        "treatment_plan": "Harden",
+        "csa_control_ids": [str(c.id) for c in controls],
+    }
+    data.update(overrides)
+    return data
+
+
+def _only_risk():
+    from scaffold.apps.risk.models import Risk
+
+    db.session.expire_all()
+    return Risk.query.one()
+
+
+def test_risk_form_create_computes_residual(app, admin_client):
+    from scaffold.apps.risk.models import RiskChance, RiskImpact
+
+    component = _component()
+    protect = _assessed("MFA", CsfFunction.PROTECT, "yyn")
+
+    response = admin_client.post(
+        "/risk/new", data=_risk_form(component, [protect], residual_chance="likely", residual_impact="major")
+    )
+
+    assert response.status_code == 302
+    risk = _only_risk()
+    # likely (4) - 1 = possible (3); impact unchanged; posted residuals ignored.
+    assert (risk.residual_chance, risk.residual_impact) == (RiskChance.POSSIBLE, RiskImpact.MAJOR)
+
+
+def test_risk_form_edit_shows_panel_and_badges(app, admin_client):
+    component = _component()
+    protect = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    admin_client.post("/risk/new", data=_risk_form(component, [protect]))
+    risk = _only_risk()
+
+    page = admin_client.get(f"/risk/{risk.id}/edit").get_data(as_text=True)
+
+    assert "data-control-effect" in page
+    assert 'title="Protect">PR<' in page
+    assert 'disabled id="residual_chance"' in page or 'id="residual_chance" disabled' in page
+
+
+def test_risk_form_manual_residual_without_classified_control(app, admin_client):
+    from scaffold.apps.risk.models import RiskChance
+
+    component = _component()
+    legacy = _assessed("Legacy", None, "yyy")
+
+    admin_client.post("/risk/new", data=_risk_form(component, [legacy], residual_chance="rare", residual_impact="minor"))
+
+    assert _only_risk().residual_chance is RiskChance.RARE
+
+
+def test_risk_form_removing_classified_control_keeps_values(app, admin_client):
+    from scaffold.apps.risk.models import RiskChance
+
+    component = _component()
+    protect = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    legacy = _assessed("Legacy", None, "yyy")
+    admin_client.post("/risk/new", data=_risk_form(component, [protect]))
+    risk = _only_risk()
+
+    admin_client.post(f"/risk/{risk.id}/edit", data=_risk_form(component, [legacy]))
+
+    assert _only_risk().residual_chance is RiskChance.UNLIKELY
+
+
+def test_threat_linked_risk_not_recalculated_from_own_controls(app):
+    from scaffold.apps.risk.models import Risk, RiskChance, RiskImpact
+    from scaffold.apps.risk.services import apply_control_residual
+    from scaffold.apps.threat.models import StrideCategory, ThreatScenario
+
+    model, _ = _threat_model_with_asset()
+    risk = Risk(title="R", description="d", impact=RiskImpact.MAJOR, chance=RiskChance.LIKELY)
+    risk.controls = [_assessed("MFA", CsfFunction.PROTECT, "yyy")]
+    db.session.add(risk)
+    db.session.flush()
+    db.session.add(
+        ThreatScenario(threat_model_id=model.id, title="S", stride_category=StrideCategory.SPOOFING, risk_id=risk.id)
+    )
+    db.session.commit()
+
+    effect = apply_control_residual(risk)
+
+    assert not effect.applies
+    assert risk.residual_chance is None
+
+
+def test_api_put_cannot_override_computed_residual(app, admin_client):
+    from scaffold.apps.risk.models import RiskChance
+
+    component = _component()
+    protect = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    admin_client.post("/risk/new", data=_risk_form(component, [protect]))
+    risk = _only_risk()
+
+    response = admin_client.put(
+        f"/api/risks/{risk.id}",
+        json={
+            "title": risk.title,
+            "description": risk.description,
+            "impact": "major",
+            "chance": "likely",
+            "impact_areas": ["privacy"],
+            "component_ids": [component.id],
+            "treatment": "mitigate",
+            "csa_control_ids": [protect.id],
+            "residual_chance": "likely",
+        },
+    )
+
+    assert response.status_code == 200, response.get_json()
+    assert _only_risk().residual_chance is RiskChance.UNLIKELY
+
+
+@pytest.mark.parametrize("path", ["create", "edit"])
+def test_admin_risk_form_computes_residual(app, admin_client, path):
+    from scaffold.apps.risk.models import RiskChance
+
+    component = _component()
+    protect = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    data = _risk_form(component, [protect])
+    if path == "create":
+        admin_client.post("/admin/risks/create", data=data)
+    else:
+        legacy = _assessed("Legacy", None, "yyy")
+        admin_client.post("/admin/risks/create", data=_risk_form(component, [legacy]))
+        admin_client.post(f"/admin/risks/{_only_risk().id}", data=data)
+
+    assert _only_risk().residual_chance is RiskChance.UNLIKELY
