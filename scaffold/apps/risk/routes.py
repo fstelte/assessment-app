@@ -359,19 +359,15 @@ _APPROVAL_FILTERS = {
 }
 
 
-def _parse_ticket_links_from_form(form_data) -> list[dict]:
-    """Extract ordered ticket link dicts from ticket_label_N / ticket_url_N form fields."""
-    links = []
-    i = 0
-    while True:
-        label = (form_data.get(f"ticket_label_{i}") or "").strip()
-        url = (form_data.get(f"ticket_url_{i}") or "").strip()
-        if not label and not url:
-            break
-        if label or url:
-            links.append({"label": label, "url": url, "sort_order": i})
-        i += 1
-    return links
+def _parse_ticket_links_from_form(form_data, current_links) -> list[dict]:
+    """Build ordered ticket links from the posted URLs (decision 20261207-0807).
+
+    Blank and repeated URLs are dropped. The form has no label input: a known URL
+    keeps its stored label, any other gets "Ticket" because the API requires one.
+    """
+    labels = {link.url: link.label for link in current_links}
+    urls = dict.fromkeys(url.strip() for url in form_data.getlist("ticket_link_urls") if url.strip())
+    return [{"label": labels.get(url) or "Ticket", "url": url} for url in urls]
 
 
 @bp.route("/new", methods=["GET", "POST"])
@@ -392,7 +388,7 @@ def create():
             risk = Risk(
                 title=(form.title.data or "").strip(),
                 description=form.description.data,
-                discovered_on=form.discovered_on.data or date.today(),
+                discovered_on=date.today(),
                 impact=RiskImpact(form.impact.data),
                 chance=RiskChance(form.chance.data),
                 treatment=RiskTreatmentOption(form.treatment.data),
@@ -401,8 +397,6 @@ def create():
                 treatment_owner_id=optional_int(form.treatment_owner_id.data),
                 ticket_url=(form.ticket_url.data or "").strip() or None,
             )
-            if risk.discovered_on is None:
-                risk.discovered_on = date.today()
             risk.components = components
             risk.controls = controls or []
             _apply_residual_fields(form, risk)
@@ -410,7 +404,7 @@ def create():
             db.session.add(risk)
             db.session.flush()
             # Persist plural ticket links (US4)
-            links_data = _parse_ticket_links_from_form(request.form)
+            links_data = _parse_ticket_links_from_form(request.form, risk.ticket_links)
             if links_data:
                 set_ticket_links(risk, links_data)
             elif risk.ticket_url:
@@ -521,17 +515,20 @@ def edit(risk_id: int):
                 risk.components = components
                 risk.controls = controls or []
                 _apply_residual_fields(form, risk)
-            risk.discovered_on = form.discovered_on.data or risk.discovered_on
             risk.treatment_plan = form.treatment_plan.data
             risk.treatment_due_date = form.treatment_due_date.data
             risk.treatment_owner_id = optional_int(form.treatment_owner_id.data)
             risk.ticket_url = (form.ticket_url.data or "").strip() or None
             set_impact_areas(risk, form.impact_areas.data or [])
             # Persist plural ticket links (US4)
-            links_data = _parse_ticket_links_from_form(request.form)
+            links_data = _parse_ticket_links_from_form(request.form, risk.ticket_links)
             if links_data:
                 set_ticket_links(risk, links_data)
-            elif not risk.ticket_links and risk.ticket_url:
+            elif risk.ticket_links:
+                # Last link removed. Clear the legacy scalar too, or the next save restores it.
+                set_ticket_links(risk, [])
+                risk.ticket_url = None
+            elif risk.ticket_url:
                 # Backfill legacy scalar when no plural links saved yet
                 set_ticket_links(risk, [{"label": "Ticket", "url": risk.ticket_url, "sort_order": 0}])
             db.session.flush()

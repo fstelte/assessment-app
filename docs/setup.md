@@ -54,7 +54,10 @@ The helper script boots the Flask development server using the unified app facto
 
 ```bash
 poetry run flask --app scaffold:create_app db upgrade
+poetry run flask --app scaffold:create_app recalculate-residuals
 ```
+
+The second command corrects residual risks in an existing database. On a new database it changes nothing.
 
 The unified Alembic environment is already checked in, so you do **not** need to run `flask db init`. Use `poetry run flask --app scaffold:create_app db revision --autogenerate -m "<description>"` to create new migrations when model changes occur.
 

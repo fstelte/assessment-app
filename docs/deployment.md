@@ -22,6 +22,19 @@ The reference Compose file runs the web application alongside PostgreSQL.
   - If the compose stack must face the public internet, pair it with the Certbot/security overlays and use `docker/nginx/nginx.conf.example.public.md` as the reference configuration.
 - **Upload size limit.** The gateway sets `client_max_body_size 100m;` in the `http` block, so it applies to every server block, including the Certbot TLS listener. The SSP architecture overview accepts several files in one upload: up to 10 MB per file and up to 100 MB per batch. The page blocks a selection over 100 MB (decimal, which leaves room for multipart overhead) with a clear message before it is sent. Without this directive nginx falls back to its 1 MB default and rejects larger uploads with a bare `413 Request Entity Too Large` before the app can show a message. If you maintain your own gateway config, add the same line. An upstream load balancer or reverse proxy in front of the gateway needs a limit of at least 100 MB as well; with a lower limit, batches above it fail with that proxy's 413. Flask's `MAX_CONTENT_LENGTH` is deliberately left unset so the admin backup-restore upload is not capped. After changing the config, redeploy the `gateway` container (`docker compose up -d gateway`).
 
+### Residual Repair After an Upgrade
+
+`flask recalculate-residuals` corrects residual risks that no longer match the control self-assessments. The container entrypoint runs it at every start, after `flask db upgrade`, and the Ansible `default_install` role runs it after the migrations. If you run migrations by hand outside the container, run it yourself afterwards:
+
+```bash
+poetry run flask --app scaffold:create_app recalculate-residuals
+```
+
+- It prints the number of changed records. The audit log shows which ones: event `residual_recalculated_from_controls` with trigger `{"command": "recalculate-residuals"}`.
+- A corrected risk that was approved goes back to **Awaiting approval**.
+- Running it again changes nothing if the residuals are correct.
+- If it fails, the container does not start. Check the container log for the error.
+
 ## Kubernetes (Optional)
 
 - Package the application with a Deployment + Service.
@@ -180,7 +193,8 @@ Refer to `docs/authentication.md` for the full end-to-end setup guide, troublesh
 ## Release Management Checklist
 
 - Validate new migrations locally or in staging, then run `flask db upgrade`
-  (or the equivalent task) before exposing the new release to users.
+  (or the equivalent task) before exposing the new release to users. Without the container
+  entrypoint or Ansible, also run `flask recalculate-residuals`.
 - The release that adds migration `20261107_0001` (`users.session_token`) signs every user out
   once: existing sessions and remember-me cookies hold the old numeric id. Announce it.
 - Confirm environment variable changes (including `SAML_ALLOWED_GROUP_IDS`,

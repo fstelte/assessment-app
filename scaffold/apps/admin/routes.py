@@ -31,7 +31,7 @@ from ...extensions import db, limiter
 from ..auth.flow import ensure_mfa_provisioning
 from ..auth.mfa import build_provisioning
 from ..csa.forms import UserRoleAssignForm, UserRoleRemoveForm
-from ..csa.models import Control, CsfFunction
+from ..csa.models import Assessment, AssessmentTemplate, Control, CsfFunction
 from ..csa.services import (
     build_control_metadata,
     import_controls_from_builtin,
@@ -308,26 +308,40 @@ def delete_bulk_controls():
         return redirect(url_for("admin.controls"))
 
     controls = db.session.query(Control).filter(Control.id.in_(control_ids)).all()
-    count = len(controls)
-    
-    if count == 0:
+    if not controls:
         flash(_("admin.controls.delete_bulk.none_found"), "info")
-    else:
-        for control in controls:
+        return redirect(url_for("admin.controls"))
+
+    # Controls with self-assessments are kept (decision 20261207-1100).
+    assessed_ids = {
+        control_id
+        for (control_id,) in db.session.query(AssessmentTemplate.control_id)
+        .join(Assessment)
+        .filter(AssessmentTemplate.control_id.in_(control_ids))
+    }
+    skipped = sorted(control.domain for control in controls if control.id in assessed_ids)
+    deletable = [control for control in controls if control.id not in assessed_ids]
+
+    if deletable:
+        count = len(deletable)
+        deleted_ids = [control.id for control in deletable]
+        for control in deletable:
             db.session.delete(control)
-        db.session.commit()
         log_event(
             action="delete_bulk",
             entity_type="control",
             user=current_user,
             details={
-                "ids": control_ids,
+                "ids": deleted_ids,
                 "count": count,
                 "description": f"Bulk deleted {count} controls",
             },
         )
+        db.session.commit()
         flash(_("admin.controls.delete_bulk.success", count=count), "success")
-        
+    if skipped:
+        flash(_("admin.controls.delete_bulk.skipped", domains=", ".join(skipped)), "warning")
+
     return redirect(url_for("admin.controls"))
 
 
@@ -447,7 +461,11 @@ def update_control(control_id: int):
     control.function = CsfFunction(form.function.data) if form.function.data else None
     if control.function is not previous_function:
         db.session.flush()
-        recalculate_residuals_for_controls([control.id], trigger={"control_id": control.id})
+        recalculate_residuals_for_controls(
+            [control.id],
+            trigger={"control_id": control.id},
+            reset_unclassified=control.function is None,
+        )
     db.session.commit()
     flash(_("admin.controls.flash.updated", domain=control.domain), "success")
     return redirect(url_for("admin.controls"))
@@ -480,6 +498,11 @@ def delete_control(control_id: int):
         return redirect(url_for("admin.controls"))
 
     domain_label = control.domain
+    # A control with self-assessments is kept (decision 20261207-1100).
+    if Assessment.query.join(AssessmentTemplate).filter(AssessmentTemplate.control_id == control.id).first():
+        flash(_("admin.controls.flash.has_assessments", domain=domain_label), "warning")
+        return redirect(url_for("admin.controls"))
+
     db.session.delete(control)
     db.session.commit()
     flash(_("admin.controls.flash.deleted", domain=domain_label), "info")
@@ -1311,7 +1334,7 @@ def create_risk():
                 risk = Risk(
                     title=(form.title.data or "").strip(),
                     description=form.description.data,
-                    discovered_on=form.discovered_on.data,
+                    discovered_on=date.today(),
                     impact=RiskImpact(form.impact.data),
                     chance=RiskChance(form.chance.data),
                     treatment=RiskTreatmentOption(form.treatment.data),
@@ -1319,8 +1342,6 @@ def create_risk():
                     treatment_due_date=form.treatment_due_date.data,
                     treatment_owner_id=optional_int(form.treatment_owner_id.data),
                 )
-                if risk.discovered_on is None:
-                    risk.discovered_on = date.today()
                 risk.components = components
                 risk.controls = controls or []
                 apply_control_residual(risk)
@@ -1456,7 +1477,6 @@ def edit_risk(risk_id: int):
             else:
                 risk.title = (form.title.data or "").strip()
                 risk.description = form.description.data
-                risk.discovered_on = form.discovered_on.data or risk.discovered_on
                 risk.impact = RiskImpact(form.impact.data)
                 risk.chance = RiskChance(form.chance.data)
                 risk.treatment = RiskTreatmentOption(form.treatment.data)

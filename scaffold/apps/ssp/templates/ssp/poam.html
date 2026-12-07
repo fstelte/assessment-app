@@ -32,12 +32,12 @@
   {% endwith %}
 
   {# ── Summary stats ── #}
-  {% if ssp.poam_items %}
-  {% set open_count = ssp.poam_items | selectattr('status.value', 'in', ['open', 'in_progress', 'delayed']) | list | length %}
-  {% set done_count = ssp.poam_items | selectattr('status.value', 'equalto', 'completed') | list | length %}
+  {% if ssp.poam_items or risk_rows %}
+  {% set open_count = ssp.poam_items | selectattr('status.value', 'in', ['open', 'in_progress', 'delayed']) | list | length + (risk_rows | rejectattr('completed') | list | length) %}
+  {% set done_count = ssp.poam_items | selectattr('status.value', 'equalto', 'completed') | list | length + (risk_rows | selectattr('completed') | list | length) %}
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
     <div class="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl px-4 py-3 text-center">
-      <p class="text-2xl font-bold text-[var(--color-text)]">{{ ssp.poam_items | length }}</p>
+      <p class="text-2xl font-bold text-[var(--color-text)]">{{ ssp.poam_items | length + risk_rows | length }}</p>
       <p class="text-xs text-[var(--color-muted)] mt-0.5">{{ _('ssp.poam.total') }}</p>
     </div>
     <div class="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl px-4 py-3 text-center">
@@ -57,7 +57,7 @@
 
   {# ── Items table ── #}
   <div class="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl shadow-card overflow-hidden">
-    {% if ssp.poam_items %}
+    {% if ssp.poam_items or risk_rows %}
     <div class="overflow-x-auto">
       <table class="w-full text-sm border-collapse">
         <thead class="bg-[var(--color-surface)] border-b border-[var(--color-border)]">
@@ -124,6 +124,36 @@
                     class="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-colors">{{ _('ssp.poam.delete') }}</button>
                 </form>
               </div>
+            </td>
+          </tr>
+          {% endfor %}
+          {# Risks with ticket links: read live, changed on the risk itself (decision 20261207-0955) #}
+          {% for row in risk_rows %}
+          <tr class="hover:bg-[var(--color-surface)]/50 transition-colors">
+            <td class="px-5 py-3 text-[var(--color-muted)]">{{ ssp.poam_items | length + loop.index }}</td>
+            <td class="px-5 py-3 max-w-xs">
+              <span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">{{ _('ssp.poam.risk_badge') }}</span>
+              <p class="font-medium text-[var(--color-text)] line-clamp-2">{{ row.title }}</p>
+              {% for link in row.links %}
+              <p class="text-xs mt-0.5 break-all">
+                {% if link.clickable %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" class="text-primary-500 hover:underline">{{ link.url }}</a>
+                {% else %}<span class="text-[var(--color-muted)]">{{ link.url }}</span>{% endif %}
+              </p>
+              {% endfor %}
+            </td>
+            <td class="px-5 py-3 text-[var(--color-muted)]">{{ row.owner or "—" }}</td>
+            <td class="px-5 py-3 whitespace-nowrap">{{ row.due_date or "—" }}</td>
+            <td class="px-5 py-3 text-[var(--color-muted)]">—</td>
+            <td class="px-5 py-3">
+              {% if row.completed %}
+                <span class="px-2 py-0.5 rounded text-xs font-bold bg-green-500/15 text-green-400 border border-green-500/30">{{ _('ssp.status.completed') }}</span>
+              {% else %}
+                <span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">{{ _('ssp.status.open') }}</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 text-right whitespace-nowrap">
+              <a href="{{ url_for('risk.edit', risk_id=row.id) }}"
+                 class="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded border border-[var(--color-border)] text-[var(--color-text)] hover:bg-white/8 transition-colors">{{ _('ssp.poam.edit_risk') }}</a>
             </td>
           </tr>
           {% endfor %}

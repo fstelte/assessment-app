@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -132,7 +132,6 @@ def test_risk_create_requires_csa_control_for_mitigate(client, app, admin_user):
     payload = {
         "title": "Mitigation without control",
         "description": "Attempt to mitigate without linking a CSA control.",
-        "discovered_on": date.today().isoformat(),
         "impact": RiskImpact.MAJOR.value,
         "chance": RiskChance.LIKELY.value,
         "impact_areas": [RiskImpactArea.PRIVACY.value],
@@ -212,157 +211,6 @@ def test_unauthenticated_risk_create_redirects(client, app):
 
 
 # ---------------------------------------------------------------------------
-# T023: US4 – multiple labeled ticket links on a risk
-# ---------------------------------------------------------------------------
-
-
-def _build_risk_payload(component_id: int, control_id: int, user_id: int) -> dict:
-    return {
-        "title": "Ticket link risk",
-        "description": "Test multiple ticket links.",
-        "discovered_on": date.today().isoformat(),
-        "impact": RiskImpact.MODERATE.value,
-        "chance": RiskChance.POSSIBLE.value,
-        "impact_areas": [RiskImpactArea.OPERATIONAL.value],
-        "component_ids": [str(component_id)],
-        "treatment": RiskTreatmentOption.MITIGATE.value,
-        "treatment_plan": "Fix it",
-        "treatment_due_date": date.today().isoformat(),
-        "treatment_owner_id": str(user_id),
-        "csa_control_ids": [str(control_id)],
-    }
-
-
-def test_risk_create_with_two_ticket_links(client, app, admin_user):
-    """Creating a risk with two ticket links persists both."""
-    from scaffold.apps.risk.models import RiskTicketLink
-
-    component_id = _seed_component(app)
-    control_id = _seed_control(app)
-    _seed_thresholds(app)
-    _login(client, admin_user.email)
-
-    payload = _build_risk_payload(component_id, control_id, admin_user.id)
-    payload.update({
-        "ticket_label_0": "JIRA-101",
-        "ticket_url_0": "https://jira.example.com/browse/JIRA-101",
-        "ticket_label_1": "GH-55",
-        "ticket_url_1": "https://github.com/org/repo/issues/55",
-    })
-
-    resp = client.post("/risk/new", data=payload, follow_redirects=False)
-    assert resp.status_code == 302
-
-    with app.app_context():
-        risk = Risk.query.filter_by(title="Ticket link risk").first()
-        assert risk is not None
-        links = sorted(risk.ticket_links, key=lambda t: t.sort_order)
-        assert len(links) == 2
-        assert links[0].label == "JIRA-101"
-        assert links[0].url == "https://jira.example.com/browse/JIRA-101"
-        assert links[1].label == "GH-55"
-
-
-def test_risk_edit_page_renders_existing_ticket_links(client, app, admin_user):
-    """Edit page renders existing ticket links without template errors."""
-    component_id = _seed_component(app)
-    control_id = _seed_control(app)
-    _seed_thresholds(app)
-    _login(client, admin_user.email)
-
-    payload = _build_risk_payload(component_id, control_id, admin_user.id)
-    payload.update({
-        "title": "Render edit risk",
-        "ticket_label_0": "JIRA-150",
-        "ticket_url_0": "https://jira.example.com/browse/JIRA-150",
-    })
-    client.post("/risk/new", data=payload, follow_redirects=False)
-
-    with app.app_context():
-        risk = Risk.query.filter_by(title="Render edit risk").first()
-        assert risk is not None
-        risk_id = risk.id
-
-    response = client.get(f"/risk/{risk_id}/edit")
-    assert response.status_code == 200
-    html = response.get_data(as_text=True)
-    assert "JIRA-150" in html
-    assert "https://jira.example.com/browse/JIRA-150" in html
-
-
-def test_risk_edit_replaces_ticket_links(client, app, admin_user):
-    """Editing a risk replaces ticket links with the submitted set."""
-    from scaffold.apps.risk.models import RiskTicketLink
-
-    component_id = _seed_component(app)
-    control_id = _seed_control(app)
-    _seed_thresholds(app)
-    _login(client, admin_user.email)
-
-    # Create with one link
-    payload = _build_risk_payload(component_id, control_id, admin_user.id)
-    payload.update({
-        "title": "Edit link risk",
-        "ticket_label_0": "JIRA-200",
-        "ticket_url_0": "https://jira.example.com/browse/JIRA-200",
-    })
-    client.post("/risk/new", data=payload, follow_redirects=False)
-
-    with app.app_context():
-        risk = Risk.query.filter_by(title="Edit link risk").first()
-        assert risk is not None
-        risk_id = risk.id
-
-    # Edit with two links
-    payload["ticket_label_0"] = "JIRA-200"
-    payload["ticket_url_0"] = "https://jira.example.com/browse/JIRA-200"
-    payload["ticket_label_1"] = "JIRA-201"
-    payload["ticket_url_1"] = "https://jira.example.com/browse/JIRA-201"
-    client.post(f"/risk/{risk_id}/edit", data=payload, follow_redirects=False)
-
-    with app.app_context():
-        risk = db.session.get(Risk, risk_id)
-        assert len(risk.ticket_links) == 2
-
-
-def test_risk_create_with_no_ticket_links(client, app, admin_user):
-    """Creating a risk with no ticket links is valid."""
-    component_id = _seed_component(app)
-    control_id = _seed_control(app)
-    _seed_thresholds(app)
-    _login(client, admin_user.email)
-
-    payload = _build_risk_payload(component_id, control_id, admin_user.id)
-    payload["title"] = "No ticket links risk"
-    resp = client.post("/risk/new", data=payload, follow_redirects=False)
-    assert resp.status_code == 302
-
-    with app.app_context():
-        risk = Risk.query.filter_by(title="No ticket links risk").first()
-        assert risk is not None
-        assert len(risk.ticket_links) == 0
-
-
-def test_ticket_link_label_max_length_validation(client, app, admin_user):
-    """A label exceeding 80 characters should be rejected."""
-    component_id = _seed_component(app)
-    control_id = _seed_control(app)
-    _seed_thresholds(app)
-    _login(client, admin_user.email)
-
-    payload = _build_risk_payload(component_id, control_id, admin_user.id)
-    payload["title"] = "Long label risk"
-    payload["ticket_label_0"] = "X" * 81
-    payload["ticket_url_0"] = "https://jira.example.com/browse/LONG"
-
-    resp = client.post("/risk/new", data=payload, follow_redirects=False)
-    # Should re-render form with error, not redirect
-    assert resp.status_code == 200
-    html = resp.get_data(as_text=True)
-    assert "80" in html or "label" in html.lower()
-
-
-# ---------------------------------------------------------------------------
 # Mitigated marker and residual assessment on the manual form (Task 4)
 # ---------------------------------------------------------------------------
 
@@ -422,6 +270,168 @@ def test_manual_risk_without_components_is_rejected(client, app, login):
     assert response.status_code == 200  # re-rendered with errors
     db.session.expire_all()
     assert [c.id for c in db.session.get(Risk, risk_id).components] == [component_id]
+
+
+# ---------------------------------------------------------------------------
+# Discovered on is set automatically (decision 20261207-0807)
+# ---------------------------------------------------------------------------
+
+
+def _make_admin(user: User) -> None:
+    role = Role()
+    role.name = ROLE_ADMIN
+    user.roles.append(role)
+    db.session.commit()
+
+
+@pytest.mark.parametrize("path", ["/risk/new", "/admin/risks/create"])
+def test_new_risk_is_discovered_today(client, app, login, path):
+    _make_admin(login)
+    component_id = _seed_component(app)
+
+    # A posted date is ignored: the form no longer has the field.
+    response = client.post(path, data=_manual_form(component_id, discovered_on="2020-01-01"))
+
+    assert response.status_code == 302
+    assert Risk.query.one().discovered_on == date.today()
+
+
+@pytest.mark.parametrize("path", ["/risk/{id}/edit", "/admin/risks/{id}"])
+def test_edit_keeps_discovered_on(client, app, login, path):
+    _make_admin(login)
+    component_id = _seed_component(app)
+    client.post("/risk/new", data=_manual_form(component_id))
+    risk = Risk.query.one()
+    earlier = date.today() - timedelta(days=30)
+    risk.discovered_on = earlier
+    db.session.commit()
+
+    response = client.post(path.format(id=risk.id), data=_manual_form(component_id, title="Renamed"))
+
+    assert response.status_code == 302
+    db.session.expire_all()
+    assert (risk.title, risk.discovered_on) == ("Renamed", earlier)
+
+
+def test_risk_form_has_no_discovered_on_input(client, app, login):
+    component_id = _seed_component(app)
+    client.post("/risk/new", data=_manual_form(component_id))
+
+    for path in ("/risk/new", f"/risk/{Risk.query.one().id}/edit"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "discovered_on" not in response.get_data(as_text=True)
+
+
+# ---------------------------------------------------------------------------
+# Ticket links are URL-only rows (decision 20261207-0807)
+# ---------------------------------------------------------------------------
+
+_JIRA = "https://jira.example.com/browse/JIRA-101"
+_GITHUB = "https://github.com/org/repo/issues/55"
+
+
+def _risk_with_links(client, app, *urls: str) -> tuple[Risk, int]:
+    component_id = _seed_component(app)
+    response = client.post("/risk/new", data=_manual_form(component_id, ticket_link_urls=list(urls)))
+    assert response.status_code == 302
+    return Risk.query.one(), component_id
+
+
+def _links(risk: Risk) -> list[tuple[str, str]]:
+    db.session.expire_all()
+    return [(link.label, link.url) for link in risk.ticket_links]
+
+
+@pytest.mark.parametrize(
+    ("posted", "saved"),
+    [
+        ([], []),
+        ([_JIRA, _GITHUB], [_JIRA, _GITHUB]),
+        (["", _JIRA, " ", _GITHUB], [_JIRA, _GITHUB]),  # blank rows do not hide later ones
+        ([_JIRA, f" {_JIRA} "], [_JIRA]),  # would break the unique constraint
+    ],
+)
+def test_create_saves_ticket_links(client, app, login, posted, saved):
+    risk, _ = _risk_with_links(client, app, *posted)
+
+    assert _links(risk) == [("Ticket", url) for url in saved]
+
+
+def test_edit_keeps_label_of_unchanged_url(client, app, login):
+    risk, component_id = _risk_with_links(client, app, _JIRA)
+    risk.ticket_links[0].label = "JIRA-101"
+    db.session.commit()
+
+    response = client.post(
+        f"/risk/{risk.id}/edit", data=_manual_form(component_id, ticket_link_urls=[_GITHUB, _JIRA])
+    )
+
+    assert response.status_code == 302
+    assert _links(risk) == [("Ticket", _GITHUB), ("JIRA-101", _JIRA)]
+
+
+def test_edit_removes_last_ticket_link(client, app, login):
+    risk, component_id = _risk_with_links(client, app, _JIRA)
+    risk.ticket_url = _JIRA  # set by the API and older versions, posted back by the hidden field
+    db.session.commit()
+    edit_url = f"/risk/{risk.id}/edit"
+
+    assert client.post(edit_url, data=_manual_form(component_id, ticket_url=_JIRA)).status_code == 302
+    assert _links(risk) == []
+    assert risk.ticket_url is None
+
+    # The reloaded page no longer holds the URL, so the next save cannot bring it back.
+    assert _JIRA not in client.get(edit_url).get_data(as_text=True)
+    assert client.post(edit_url, data=_manual_form(component_id, ticket_link_urls=[""], ticket_url="")).status_code == 302
+    assert _links(risk) == []
+
+
+def test_edit_converts_legacy_ticket_url(client, app, login):
+    risk, component_id = _risk_with_links(client, app)
+    risk.ticket_url = _JIRA
+    db.session.commit()
+
+    response = client.post(
+        f"/risk/{risk.id}/edit", data=_manual_form(component_id, ticket_link_urls=[""], ticket_url=_JIRA)
+    )
+
+    assert response.status_code == 302
+    assert _links(risk) == [("Ticket", _JIRA)]
+
+
+def test_edit_page_shows_ticket_urls_without_label_input(client, app, login):
+    risk, _ = _risk_with_links(client, app, _JIRA, _GITHUB)
+
+    page = client.get(f"/risk/{risk.id}/edit").get_data(as_text=True)
+
+    assert f'value="{_JIRA}"' in page
+    assert f'value="{_GITHUB}"' in page
+    assert page.count('name="ticket_link_urls"') == 3  # two links and the template for new rows
+    assert "ticket_label" not in page
+
+
+def test_form_ticket_links_survive_api_round_trip(client, app, login):
+    _make_admin(login)
+    risk, _ = _risk_with_links(client, app, _JIRA)
+
+    data = client.get(f"/api/risks/{risk.id}").get_json()["data"]
+    response = client.put(
+        f"/api/risks/{risk.id}",
+        json={
+            "title": data["title"],
+            "description": data["description"],
+            "impact": RiskImpact.MAJOR.value,
+            "chance": RiskChance.LIKELY.value,
+            "treatment": RiskTreatmentOption.ACCEPT.value,
+            "impact_areas": [RiskImpactArea.OPERATIONAL.value],
+            "component_ids": [component.id for component in risk.components],
+            "ticket_links": data["ticket_links"],
+        },
+    )
+
+    assert response.status_code == 200, response.get_json()
+    assert _links(risk) == [("Ticket", _JIRA)]
 
 
 # ---------------------------------------------------------------------------

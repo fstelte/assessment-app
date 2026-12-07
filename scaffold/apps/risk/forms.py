@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
-
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, DateField, HiddenField, IntegerField, SelectField, SelectMultipleField, StringField, SubmitField, TextAreaField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, URL, ValidationError
@@ -17,7 +15,6 @@ class RiskForm(FlaskForm):
 
     title = StringField("Title", validators=[DataRequired(), Length(max=255)])
     description = TextAreaField("Description", validators=[DataRequired()], render_kw={"rows": 4})
-    discovered_on = DateField("Discovered on", default=date.today, validators=[Optional()])
     ticket_url = StringField(
         "Ticket link",
         validators=[

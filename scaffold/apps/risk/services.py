@@ -515,19 +515,28 @@ def apply_payload_to_risk(risk: Risk, payload: Mapping[str, object] | None) -> N
     apply_control_residual(risk)
 
 
-def recalculate_residuals_for_controls(control_ids: Iterable[int], *, trigger: Mapping[str, object]) -> int:
+def recalculate_residuals_for_controls(
+    control_ids: Iterable[int],
+    *,
+    trigger: Mapping[str, object],
+    reset_unclassified: bool = False,
+) -> int:
     """Recompute every residual that depends on these controls (decision 20261129-1311).
 
-    Covers non-archived threat scenarios (then synced to their risk) and open
-    standalone risks. Each changed record gets a
+    Covers non-archived threat scenarios (then synced to their risk, unless that
+    risk is closed) and open standalone risks. Each changed record gets a
     ``residual_recalculated_from_controls`` audit event naming ``trigger``.
     Returns the number of changed records. The caller commits.
+
+    ``reset_unclassified`` sets records without any classified control left to
+    their inherent values (decision 20261207-1101). Only pass it when these
+    controls just lost their function: it overwrites manual residuals.
     """
 
     from ...core.audit import log_event
     from ..threat.models import ThreatScenario  # lazy: threat imports risk
     from ..threat.services import apply_control_residual as apply_scenario_control_residual
-    from ..threat.services import sync_scenario_to_risk
+    from ..threat.services import apply_residual_risk_score, sync_scenario_to_risk
 
     ids = {int(control_id) for control_id in control_ids}
     if not ids:
@@ -540,10 +549,16 @@ def recalculate_residuals_for_controls(control_ids: Iterable[int], *, trigger: M
     ).all()
     for scenario in scenarios:
         before = [scenario.residual_likelihood, scenario.residual_impact]
-        apply_scenario_control_residual(scenario)
+        effect = apply_scenario_control_residual(scenario)
+        if reset_unclassified and not effect.applies:
+            scenario.residual_likelihood = scenario.likelihood
+            scenario.residual_impact = scenario.impact_score
+            apply_residual_risk_score(scenario)
         after = [scenario.residual_likelihood, scenario.residual_impact]
         if before != after:
-            sync_scenario_to_risk(scenario)
+            # The sync reopens a closed risk; a recalculation must not (20261207-1101).
+            if scenario.linked_risk is None or not scenario.linked_risk.is_closed:
+                sync_scenario_to_risk(scenario)
             log_event(
                 action="residual_recalculated_from_controls",
                 entity_type="threat_scenario",
@@ -560,7 +575,10 @@ def recalculate_residuals_for_controls(control_ids: Iterable[int], *, trigger: M
         if risk.id in linked_risk_ids:
             continue
         before = [_enum_value(risk.residual_chance), _enum_value(risk.residual_impact)]
-        _apply_risk_control_residual(risk)
+        effect = _apply_risk_control_residual(risk)
+        if reset_unclassified and not effect.applies:
+            risk.residual_chance = risk.chance
+            risk.residual_impact = risk.impact
         after = [_enum_value(risk.residual_chance), _enum_value(risk.residual_impact)]
         if before != after:
             log_event(

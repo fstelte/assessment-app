@@ -1433,7 +1433,12 @@
       },
       "delete_bulk": {
         "button": "Delete selected",
-        "confirm": "Are you sure you want to delete the selected controls? This action cannot be undone."
+        "confirm": "Are you sure you want to delete the selected controls? This action cannot be undone.",
+        "none_selected": "No controls were selected.",
+        "invalid_ids": "The selected controls could not be identified.",
+        "none_found": "No matching controls were found.",
+        "success": "{count} control(s) deleted.",
+        "skipped": "Not deleted because they have self-assessments: {domains}. Delete those assessments first."
       },
       "page": {
         "title": "Control administration",
@@ -1491,6 +1496,7 @@
         "created": "Control {domain} created.",
         "updated": "Control {domain} updated.",
         "deleted": "Control {domain} deleted.",
+        "has_assessments": "Control {domain} was not deleted because it has self-assessments. Delete those first.",
         "duplicate": "A control with the name {domain} already exists.",
         "invalid_form": "Unable to process the submitted control form.",
         "dataset_missing": "Unable to locate the bundled control dataset on disk.",
@@ -2310,7 +2316,6 @@
       "placeholder": "Paste a link to the delivery ticket or incident record",
       "help_text": "Optional. Attaches context for remediation work, e.g. Jira or ServiceNow.",
       "links_label": "Ticket links",
-      "link_label": "Label",
       "link_url": "URL",
       "add_link": "Add ticket link",
       "remove_link": "Remove",
@@ -3853,7 +3858,9 @@
       "delete_confirm": "Delete this POA&M item and its milestones?",
       "intro": "The POA&M is used to steer and monitor improvements to the system described in this plan. Record each weakness here and track the detailed work in Jira.",
       "jira_link": "Jira issue",
-      "jira_label": "Jira"
+      "jira_label": "Jira",
+      "risk_badge": "Risk",
+      "edit_risk": "Edit risk"
     },
     "poam_form": {
       "add_title": "Add POA&M Item",

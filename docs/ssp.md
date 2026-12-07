@@ -94,6 +94,16 @@ track the detailed work in Jira.
 - Point of contact, scheduled completion, resources and estimated cost are
   optional, under **Details (optional)**. Milestones are optional too. Both
   sections open automatically when they contain data.
+- **Risks with ticket links** are added automatically, below the items you enter
+  yourself and marked **Risk**. A risk appears when it is not closed, has at least
+  one ticket link and has a component in the plan's scope. It can appear in several
+  plans.
+- A risk row is read-only and always shows the current risk: title, ticket links,
+  treatment owner, due date and status. **Open** means not mitigated, **Completed**
+  means mitigated. Use **Edit risk** on the POA&M page to change it. To take a risk
+  out of the POA&M, remove its ticket links or close it.
+- The export contains the titles and ticket URLs of these risks. Check this before
+  you share it outside the organisation.
 
 ## Security ADRs
 

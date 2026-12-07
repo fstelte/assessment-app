@@ -61,3 +61,15 @@
     FLASK_ENV: "{{ flask_env }}"
     DATABASE_URL: "{{ app_database_url }}"
 
+- name: Recalculate residual risks
+  become: true
+  become_user: "{{ app_user }}"
+  ansible.builtin.command:
+    cmd: "{{ virtualenv_path }}/bin/flask recalculate-residuals"
+    chdir: "{{ app_path }}"
+  environment:
+    FLASK_APP: scaffold:create_app
+    FLASK_ENV: "{{ flask_env }}"
+    DATABASE_URL: "{{ app_database_url }}"
+  register: recalculate_residuals
+  changed_when: "' 0 record(s) changed' not in recalculate_residuals.stdout"

@@ -760,7 +760,18 @@ def delete_assessment(assessment_id: int):
         abort(403)
 
     assessment = Assessment.query.get_or_404(assessment_id)
+    lowers_residuals = (
+        assessment.mode is AssessmentMode.DEOE and assessment.status is AssessmentStatus.REVIEWED
+    )
+    control_id = assessment.template.control_id
     db.session.delete(assessment)
+    if lowers_residuals:
+        # Removed evidence: update the residuals of linked threats and risks
+        # (decision 20261207-1101). Lazy import: risk depends on csa.
+        from ..risk.services import recalculate_residuals_for_controls
+
+        db.session.flush()
+        recalculate_residuals_for_controls([control_id], trigger={"deleted_assessment_id": assessment_id})
     db.session.commit()
     flash(_("csa.flash.assessment_deleted"), "success")
 

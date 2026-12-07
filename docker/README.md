@@ -34,7 +34,7 @@ cp docker/.env.production.example .env.production
 docker compose -f docker/compose.prod.yml up --build -d
 ```
 
-The entrypoint script waits for the database container, ensures the database exists, performs `flask db upgrade`, and then launches Gunicorn.
+The entrypoint script waits for the database container, ensures the database exists, performs `flask db upgrade`, runs `flask encrypt-existing-secrets` and `flask recalculate-residuals`, and then launches Gunicorn. If one of these commands fails, the container does not start.
 
 - PostgreSQL 18+ images changed their data directory layout. The compose files now mount the volume at `/var/lib/postgresql` and explicitly set `PGDATA=/var/lib/postgresql/data/pgdata`. If you are upgrading an existing named volume from PostgreSQL ≤17, move the contents of the volume into a `data/pgdata` subdirectory (for example with `docker run --rm -v postgres-data:/var/lib/postgresql alpine sh -c "set -eu; mkdir -p /var/lib/postgresql/data/pgdata; for entry in /var/lib/postgresql/*; do [ \"$entry\" = /var/lib/postgresql/data ] && continue; [ \"$entry\" = /var/lib/postgresql/data/pgdata ] && continue; mv \"$entry\" /var/lib/postgresql/data/pgdata/; done"`). This avoids `initdb` complaints about non-empty directories (e.g. `lost+found`).
 

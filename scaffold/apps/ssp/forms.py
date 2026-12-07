@@ -102,6 +102,15 @@ def _validate_architecture_overview_files(form, field):
 EXTERNAL_URL_MAX_LENGTH = 500
 
 
+def is_external_url(value: str) -> bool:
+    """Return True for an absolute http(s) URL, the only kind that is safe to render as a link."""
+    try:
+        parsed = urlsplit(value)
+    except ValueError:  # e.g. "http://["
+        return False
+    return parsed.scheme.lower() in {"http", "https"} and bool(parsed.netloc) and not any(ch.isspace() for ch in value)
+
+
 def validate_external_url(form, field):
     """Accept only an absolute http(s) URL of at most 500 characters (decision 20261118-1530, CHK016).
 
@@ -114,8 +123,7 @@ def validate_external_url(form, field):
         return
     if len(value) > EXTERNAL_URL_MAX_LENGTH:
         raise ValidationError(_l("ssp.forms.errors.url_too_long"))
-    parsed = urlsplit(value)
-    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc or any(ch.isspace() for ch in value):
+    if not is_external_url(value):
         raise ValidationError(_l("ssp.forms.errors.url_invalid"))
 
 

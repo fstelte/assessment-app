@@ -24,6 +24,12 @@ The risk module provides a single workspace for tracking identified risks across
 6. Choose a treatment strategy. When selecting **Mitigate**, the form and API both require at least one CSA control reference. Accept/Avoid/Transfer strategies can omit the control.
 7. Optionally assign a treatment owner, due date, and supporting plan text before saving. The owner is also the person who approves the risk (see below).
 
+### Ticket links and discovery date
+
+Under **Ticket links**, paste the URL of each related ticket, one per row. Links added on the form get the label `Ticket`; other labels can be set through the API. The discovery date is set to today when the risk is created and can only be changed through the API (`discovered_on`).
+
+A risk with ticket links also appears in the POA&M of each security plan that has one of its components in scope, until the risk is closed (see [ssp.md](ssp.md#poam)).
+
 ### Changing a risk's components
 
 On the edit page (`/risk/<id>/edit`), **Related components** lists the components the risk is linked to. Remove one with its **×** button. To link more, select **Add component**: an overlay lists the eligible components that are not linked yet, as "BIA - component", with a search box. Tick the ones you need and select **Add**. **Cancel**, Esc or a click outside the overlay closes it without changes. Nothing is stored until you save the risk, and a manual risk needs at least one component. The **New risk** page still uses a multi-select.
@@ -81,14 +87,19 @@ Every card shows its approval state: **Awaiting approval**, **Approved**, **Reje
 |---|---|
 | `risk_approved` / `risk_rejected` | The owner decides; includes the comment and the approved chance, impact, treatment, residual values and actual score |
 | `risk.updated` | Generic field audit; a reset shows `approval_*` fields changing to empty |
-| `residual_recalculated_from_controls` | A D/E/OE review, a control function change or an import moved the computed residual; includes the trigger and the before/after values |
+| `residual_recalculated_from_controls` | A D/E/OE review, the deletion of a reviewed D/E/OE assessment, a control function change, an import or the repair command moved the computed residual; includes the trigger and the before/after values |
 | `risk_synced_from_threat` | Threat sync, listing the changed fields (including `treatment_owner_id` when the threat owner changed); `approval_reset: true` when the sync voided a decision |
 
 ## Residual Computed from Controls
 
 When a standalone risk links a CSA control that has a CSF function, the residual chance and impact are computed: the inherent value minus the strongest linked control per axis (Govern/Identify/Protect/Detect → chance, Respond/Recover → impact), by 0, 1 or 2 from the control's latest reviewed D/E/OE assessment, never below the lowest level. The residual selects are then read-only and a panel shows the breakdown. This applies to the risk form, the admin register and the API; a residual posted through the API is replaced by the computed one. Threat-linked risks get the residual of their scenario through the sync.
 
-Residuals are recalculated on save, when a D/E/OE assessment of a linked control is approved, and when a control's function changes. Each change is audited as `residual_recalculated_from_controls` with its trigger (`assessment_id`, `control_id` or `control_import`). Because the residual is a material field, such a recalculation puts an approved risk back to **Awaiting approval**.
+Residuals are recalculated on save, when a D/E/OE assessment of a linked control is approved, when a reviewed one is deleted, and when a control's function changes. Each change is audited as `residual_recalculated_from_controls` with its trigger (`assessment_id`, `deleted_assessment_id`, `control_id`, `control_import` or `command`). Because the residual is a material field, such a recalculation puts an approved risk back to **Awaiting approval**.
+
+- **Deleted assessment:** the next newest reviewed D/E/OE assessment of the control counts. If there is none, the control no longer lowers the residual.
+- **Cleared function:** if no other linked control has a function, the residual is set to the inherent chance and impact, and is manual from then on.
+- **Closed risks:** a recalculation does not change or reopen a closed risk. If the risk is linked to a threat scenario, only the scenario is updated.
+- **Repair command:** `flask recalculate-residuals` recalculates every open record that links a control with a function. It runs after each upgrade (see the [deployment guide](deployment.md#residual-repair-after-an-upgrade)) and leaves correct records and manual residuals alone.
 
 ## Selecting CSA Controls for Mitigation
 
@@ -123,7 +134,7 @@ Residuals are recalculated on save, when a D/E/OE assessment of a linked control
 - **403 errors on `/risk`** – the workspace only requires a signed-in user; check that the session hasn't expired. The `/api/risks` endpoints also require the `admin` role and a fresh login.
 - **A risk disappeared from the workspace** – it was closed, by hand or by the threat sync. Find it on the Risk overview (`/risk/overview?status=closed`) and reopen it from its edit page.
 - **403 when approving or rejecting** – only the user set as the risk's owner can decide, and admins are not exempt. Assign the right owner first.
-- **Approval went back to "Awaiting approval"** – a material field (chance, impact, treatment, residual values, Mitigated, owner) changed. The audit log shows which change and who made it; threat-linked risks can be reset by the scenario sync.
+- **Approval went back to "Awaiting approval"** – a material field (chance, impact, treatment, residual values, Mitigated, owner) changed. The audit log shows which change and who made it; threat-linked risks can be reset by the scenario sync. A deleted assessment, a cleared control function or an upgrade can also change the residual.
 - **The owner I set on a threat-linked risk came back to someone else** – the owner of a threat-linked risk comes from the scenario (or its threat model) and every sync applies it again. Change the owner on the scenario instead.
 
 ## PASTA Risk Publication

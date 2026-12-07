@@ -588,7 +588,6 @@ def _risk_form(component, controls, **overrides) -> dict:
     data = {
         "title": "Payroll exposure",
         "description": "Payroll data could leak.",
-        "discovered_on": datetime.now(UTC).date().isoformat(),
         "impact": "major",
         "chance": "likely",
         "impact_areas": ["privacy"],
@@ -813,6 +812,94 @@ def test_recalculation_skips_archived_scenarios_and_closed_risks(app, admin_clie
     assert recalculate_residuals_for_controls([control.id], trigger={"assessment_id": 0}) == 0
 
 
+def _delete_assessment(admin_client, assessment_id: int) -> None:
+    response = admin_client.post(f"/csa/assessments/{assessment_id}/delete")
+    assert response.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(Assessment, assessment_id) is None
+
+
+def test_deleting_assessments_falls_back_to_older_then_inherent(app, admin_client):
+    from scaffold.apps.risk.models import RiskChance
+
+    control = _control("MFA", CsfFunction.PROTECT)
+    older_id = _assess(control, "yyn").id
+    newest_id = _assess(control, "yyy").id
+    scenario = _scenario_with_control(admin_client, control)
+    assert scenario.residual_likelihood == 2
+
+    _delete_assessment(admin_client, newest_id)
+    assert _only_scenario().residual_likelihood == 3
+
+    _delete_assessment(admin_client, older_id)
+    scenario = _only_scenario()
+    assert scenario.residual_likelihood == scenario.likelihood == 4
+    assert scenario.residual_risk_score == scenario.risk_score
+    assert scenario.linked_risk.residual_chance is RiskChance.LIKELY
+    triggers = [event.payload["trigger"] for event in _recalc_events("threat_scenario")]
+    assert triggers == [{"deleted_assessment_id": newest_id}, {"deleted_assessment_id": older_id}]
+
+
+def test_deleting_assessment_restores_standalone_risk_and_resets_approval(app, admin_client):
+    from scaffold.apps.risk.models import RiskApprovalStatus
+
+    control = _control("MFA", CsfFunction.PROTECT)
+    assessment_id = _assess(control, "yyy").id
+    admin_client.post("/risk/new", data=_risk_form(_component(), [control]))
+    risk = _only_risk()
+    assert risk.residual_chance is not risk.chance
+    risk.approval_status = RiskApprovalStatus.APPROVED
+    db.session.commit()
+
+    _delete_assessment(admin_client, assessment_id)
+
+    risk = _only_risk()
+    assert risk.residual_chance is risk.chance
+    assert risk.approval_status is None
+    (event,) = _recalc_events("risk")
+    assert event.payload["trigger"] == {"deleted_assessment_id": assessment_id}
+
+
+@pytest.mark.parametrize(
+    "other",
+    [{"mode": AssessmentMode.STANDARD}, {"status": AssessmentStatus.SUBMITTED}],
+    ids=["standard", "not-reviewed"],
+)
+def test_deleting_other_assessment_changes_no_residual(app, admin_client, other):
+    control = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    other_id = _assess(control, "yyy", **other).id
+    _scenario_with_control(admin_client, control)
+
+    _delete_assessment(admin_client, other_id)
+
+    assert _only_scenario().residual_likelihood == 2
+    assert _recalc_events("threat_scenario") == []
+
+
+@pytest.mark.parametrize("action", ["review", "delete"])
+def test_recalculation_keeps_manually_closed_linked_risk_closed(app, admin_client, action):
+    control = _control("MFA", CsfFunction.PROTECT)
+    status = AssessmentStatus.SUBMITTED if action == "review" else AssessmentStatus.REVIEWED
+    assessment_id = _assess(control, "yyy", status=status).id
+    scenario = _scenario_with_control(admin_client, control)
+    before = scenario.residual_likelihood
+    risk = scenario.linked_risk
+    risk.closed_at = datetime.now(UTC)
+    risk_chance = risk.residual_chance
+    db.session.commit()
+
+    if action == "review":
+        admin_client.post(f"/csa/assessments/{assessment_id}", data={"review_action": "approve", "comment": "ok"})
+    else:
+        _delete_assessment(admin_client, assessment_id)
+
+    db.session.expire_all()
+    scenario = _only_scenario()
+    assert scenario.residual_likelihood != before
+    assert scenario.linked_risk.closed_at is not None
+    assert scenario.linked_risk.residual_chance is risk_chance
+
+
 def test_admin_function_edit_recalculates(app, admin_client):
     control = _assessed("MFA", None, "yyy")
     scenario = _scenario_with_control(admin_client, control, residual_likelihood="4", residual_impact="4")
@@ -826,6 +913,120 @@ def test_admin_function_edit_recalculates(app, admin_client):
     assert _only_scenario().residual_likelihood == 2
     (event,) = _recalc_events("threat_scenario")
     assert event.payload["trigger"] == {"control_id": control.id}
+
+
+def _clear_function(admin_client, control) -> None:
+    response = admin_client.post(
+        f"/admin/controls/{control.id}/update",
+        data={"control_id": control.id, "name": control.domain, "code": control.section, "function": ""},
+    )
+    assert response.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(Control, control.id).function is None
+
+
+@pytest.mark.parametrize(("with_other", "expected"), [(False, 4), (True, 3)], ids=["only-control", "other-control"])
+def test_clearing_function_updates_scenario_and_risk(app, admin_client, with_other, expected):
+    control = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    scenario = _scenario_with_control(admin_client, control)
+    if with_other:
+        scenario.controls.append(_assessed("Logging", CsfFunction.DETECT, "yyn"))
+        db.session.commit()
+    assert scenario.residual_likelihood == 2
+
+    _clear_function(admin_client, control)
+
+    scenario = _only_scenario()
+    assert (scenario.residual_likelihood, scenario.residual_impact) == (expected, scenario.impact_score)
+    assert scenario.residual_risk_score == expected * scenario.impact_score
+    assert scenario.linked_risk.residual_score() == scenario.residual_risk_score
+    (event,) = _recalc_events("threat_scenario")
+    assert event.payload["trigger"] == {"control_id": control.id}
+
+
+@pytest.mark.parametrize(
+    ("with_other", "expected"), [(False, "likely"), (True, "possible")], ids=["only-control", "other-control"]
+)
+def test_clearing_function_updates_standalone_risk(app, admin_client, with_other, expected):
+    control = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    controls = [control, _assessed("Logging", CsfFunction.DETECT, "yyn")] if with_other else [control]
+    admin_client.post("/risk/new", data=_risk_form(_component(), controls))
+    assert _only_risk().residual_chance.value == "unlikely"
+
+    _clear_function(admin_client, control)
+
+    risk = _only_risk()
+    assert (risk.residual_chance.value, risk.residual_impact) == (expected, risk.impact)
+
+
+def test_editing_control_without_function_keeps_manual_residual(app, admin_client):
+    control = _assessed("MFA", None, "yyy")
+    _scenario_with_control(admin_client, control, residual_likelihood="2", residual_impact="1")
+
+    _clear_function(admin_client, control)  # was already blank
+
+    scenario = _only_scenario()
+    assert (scenario.residual_likelihood, scenario.residual_impact) == (2, 1)
+    assert _recalc_events("threat_scenario") == []
+
+
+def _run_repair(app) -> str:
+    result = app.test_cli_runner().invoke(args=["recalculate-residuals"])
+    assert result.exit_code == 0, result.output
+    db.session.rollback()  # only look at what the command committed
+    return result.output
+
+
+def _delete_all_assessments_without_recalculating() -> None:
+    """Leave residuals stale, as deleting an assessment did before decision 20261207-1101."""
+
+    for assessment in Assessment.query.all():
+        db.session.delete(assessment)
+    db.session.commit()
+
+
+def test_repair_command_corrects_stale_residuals_once(app, admin_client):
+    control = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    _scenario_with_control(admin_client, control)
+    admin_client.post("/risk/new", data=_risk_form(_component(), [control], title="Standalone"))
+    _delete_all_assessments_without_recalculating()
+    assert _only_scenario().residual_likelihood == 2
+
+    assert "Recalculated residuals: 2 record(s) changed." in _run_repair(app)
+    assert "Recalculated residuals: 0 record(s) changed." in _run_repair(app)
+
+    from scaffold.apps.risk.models import Risk
+
+    scenario = _only_scenario()
+    assert scenario.residual_likelihood == 4
+    assert scenario.linked_risk.residual_chance.value == "likely"
+    assert Risk.query.filter_by(title="Standalone").one().residual_chance.value == "likely"
+    for entity_type in ("threat_scenario", "risk"):
+        (event,) = _recalc_events(entity_type)
+        assert event.payload["trigger"] == {"command": "recalculate-residuals"}
+
+
+def test_repair_command_keeps_manual_residual(app, admin_client):
+    _scenario_with_control(admin_client, _control("Policy"), residual_likelihood="2", residual_impact="1")
+    _control("MFA", CsfFunction.PROTECT)
+
+    assert "0 record(s) changed" in _run_repair(app)
+
+    scenario = _only_scenario()
+    assert (scenario.residual_likelihood, scenario.residual_impact) == (2, 1)
+
+
+def test_repair_command_keeps_manually_closed_risk_closed(app, admin_client):
+    scenario = _scenario_with_control(admin_client, _assessed("MFA", CsfFunction.PROTECT, "yyy"))
+    scenario.linked_risk.closed_at = datetime.now(UTC)
+    db.session.commit()
+    _delete_all_assessments_without_recalculating()
+
+    assert "1 record(s) changed" in _run_repair(app)
+
+    scenario = _only_scenario()
+    assert scenario.residual_likelihood == 4
+    assert scenario.linked_risk.closed_at is not None
 
 
 def test_import_with_changed_function_recalculates(app, admin_client):
