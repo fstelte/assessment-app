@@ -392,7 +392,7 @@ def create():
             risk = Risk(
                 title=(form.title.data or "").strip(),
                 description=form.description.data,
-                discovered_on=form.discovered_on.data or date.today(),
+                discovered_on=date.today(),
                 impact=RiskImpact(form.impact.data),
                 chance=RiskChance(form.chance.data),
                 treatment=RiskTreatmentOption(form.treatment.data),
@@ -401,8 +401,6 @@ def create():
                 treatment_owner_id=optional_int(form.treatment_owner_id.data),
                 ticket_url=(form.ticket_url.data or "").strip() or None,
             )
-            if risk.discovered_on is None:
-                risk.discovered_on = date.today()
             risk.components = components
             risk.controls = controls or []
             _apply_residual_fields(form, risk)
@@ -521,7 +519,6 @@ def edit(risk_id: int):
                 risk.components = components
                 risk.controls = controls or []
                 _apply_residual_fields(form, risk)
-            risk.discovered_on = form.discovered_on.data or risk.discovered_on
             risk.treatment_plan = form.treatment_plan.data
             risk.treatment_due_date = form.treatment_due_date.data
             risk.treatment_owner_id = optional_int(form.treatment_owner_id.data)

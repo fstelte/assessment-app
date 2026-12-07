@@ -151,7 +151,6 @@ def _form_payload(risk: Risk, **overrides) -> dict:
     payload = {
         "title": risk.title,
         "description": risk.description,
-        "discovered_on": risk.discovered_on.isoformat(),
         "impact": risk.impact.value,
         "chance": risk.chance.value,
         "impact_areas": [RiskImpactArea.OPERATIONAL.value],

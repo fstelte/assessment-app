@@ -588,7 +588,6 @@ def _risk_form(component, controls, **overrides) -> dict:
     data = {
         "title": "Payroll exposure",
         "description": "Payroll data could leak.",
-        "discovered_on": datetime.now(UTC).date().isoformat(),
         "impact": "major",
         "chance": "likely",
         "impact_areas": ["privacy"],

@@ -1,6 +1,6 @@
 ---
 feature: 20261207-080554-risk-ticket-links-cleanup
-status: planned
+status: in-progress
 created: 2026-12-07
 chunk_size: adaptive
 total_tasks: 3
@@ -86,8 +86,8 @@ Tests are part of each task and go into `tests/test_risk_routes.py`.
 ## Notes
 
 - **Failing tests on `main`:** before any change, 9 tests in
-  `test_risk_routes.py` and 6 in `test_risk_api.py` fail. The ones in
-  `test_risk_routes.py` use the `admin_user` fixture, which returns a detached
+  `test_risk_routes.py`, 6 in `test_risk_api.py` and 2 in `test_risk_actions.py`
+  fail. The ones in `test_risk_routes.py` use the `admin_user` fixture, which returns a detached
   user and logs in with a password, while password login now forces MFA
   enrolment. Task 2 repairs the ticket link form tests. The other failures are
   not part of this feature.
@@ -97,6 +97,6 @@ Tests are part of each task and go into `tests/test_risk_routes.py`.
 
 ## Progress
 
-- [ ] Task 1: Remove Discovered on from the form
+- [x] Task 1: Remove Discovered on from the form
 - [ ] Task 2: Ticket links as URL-only rows
 - [ ] Task 3: Version, docs and full test run

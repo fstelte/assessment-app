@@ -1311,7 +1311,7 @@ def create_risk():
                 risk = Risk(
                     title=(form.title.data or "").strip(),
                     description=form.description.data,
-                    discovered_on=form.discovered_on.data,
+                    discovered_on=date.today(),
                     impact=RiskImpact(form.impact.data),
                     chance=RiskChance(form.chance.data),
                     treatment=RiskTreatmentOption(form.treatment.data),
@@ -1319,8 +1319,6 @@ def create_risk():
                     treatment_due_date=form.treatment_due_date.data,
                     treatment_owner_id=optional_int(form.treatment_owner_id.data),
                 )
-                if risk.discovered_on is None:
-                    risk.discovered_on = date.today()
                 risk.components = components
                 risk.controls = controls or []
                 apply_control_residual(risk)
@@ -1456,7 +1454,6 @@ def edit_risk(risk_id: int):
             else:
                 risk.title = (form.title.data or "").strip()
                 risk.description = form.description.data
-                risk.discovered_on = form.discovered_on.data or risk.discovered_on
                 risk.impact = RiskImpact(form.impact.data)
                 risk.chance = RiskChance(form.chance.data)
                 risk.treatment = RiskTreatmentOption(form.treatment.data)

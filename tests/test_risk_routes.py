@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -132,7 +132,6 @@ def test_risk_create_requires_csa_control_for_mitigate(client, app, admin_user):
     payload = {
         "title": "Mitigation without control",
         "description": "Attempt to mitigate without linking a CSA control.",
-        "discovered_on": date.today().isoformat(),
         "impact": RiskImpact.MAJOR.value,
         "chance": RiskChance.LIKELY.value,
         "impact_areas": [RiskImpactArea.PRIVACY.value],
@@ -220,7 +219,6 @@ def _build_risk_payload(component_id: int, control_id: int, user_id: int) -> dic
     return {
         "title": "Ticket link risk",
         "description": "Test multiple ticket links.",
-        "discovered_on": date.today().isoformat(),
         "impact": RiskImpact.MODERATE.value,
         "chance": RiskChance.POSSIBLE.value,
         "impact_areas": [RiskImpactArea.OPERATIONAL.value],
@@ -422,6 +420,57 @@ def test_manual_risk_without_components_is_rejected(client, app, login):
     assert response.status_code == 200  # re-rendered with errors
     db.session.expire_all()
     assert [c.id for c in db.session.get(Risk, risk_id).components] == [component_id]
+
+
+# ---------------------------------------------------------------------------
+# Discovered on is set automatically (decision 20261207-0807)
+# ---------------------------------------------------------------------------
+
+
+def _make_admin(user: User) -> None:
+    role = Role()
+    role.name = ROLE_ADMIN
+    user.roles.append(role)
+    db.session.commit()
+
+
+@pytest.mark.parametrize("path", ["/risk/new", "/admin/risks/create"])
+def test_new_risk_is_discovered_today(client, app, login, path):
+    _make_admin(login)
+    component_id = _seed_component(app)
+
+    # A posted date is ignored: the form no longer has the field.
+    response = client.post(path, data=_manual_form(component_id, discovered_on="2020-01-01"))
+
+    assert response.status_code == 302
+    assert Risk.query.one().discovered_on == date.today()
+
+
+@pytest.mark.parametrize("path", ["/risk/{id}/edit", "/admin/risks/{id}"])
+def test_edit_keeps_discovered_on(client, app, login, path):
+    _make_admin(login)
+    component_id = _seed_component(app)
+    client.post("/risk/new", data=_manual_form(component_id))
+    risk = Risk.query.one()
+    earlier = date.today() - timedelta(days=30)
+    risk.discovered_on = earlier
+    db.session.commit()
+
+    response = client.post(path.format(id=risk.id), data=_manual_form(component_id, title="Renamed"))
+
+    assert response.status_code == 302
+    db.session.expire_all()
+    assert (risk.title, risk.discovered_on) == ("Renamed", earlier)
+
+
+def test_risk_form_has_no_discovered_on_input(client, app, login):
+    component_id = _seed_component(app)
+    client.post("/risk/new", data=_manual_form(component_id))
+
+    for path in ("/risk/new", f"/risk/{Risk.query.one().id}/edit"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "discovered_on" not in response.get_data(as_text=True)
 
 
 # ---------------------------------------------------------------------------
