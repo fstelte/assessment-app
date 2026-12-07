@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import re
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -588,7 +589,7 @@ def test_poam_item_with_only_weakness_status_and_jira_link(ssp_app, scope_with_s
     assert jira in logged_in_user.get(f"/ssp/{ssp_id}/export/pdf").get_data(as_text=True)
 
 
-@pytest.mark.parametrize("bad", ["ftp://jira.example.com/SEC-1", "javascript:alert(1)", "jira/SEC-1"])
+@pytest.mark.parametrize("bad", ["ftp://jira.example.com/SEC-1", "javascript:alert(1)", "jira/SEC-1", "http://["])
 def test_poam_jira_link_must_be_http(ssp_app, scope_with_ssp, logged_in_user, bad):
     from scaffold.apps.ssp.models import POAMItem
 
@@ -625,3 +626,100 @@ def test_poam_purpose_intro_shown(ssp_app, scope_with_ssp, logged_in_user):
 
     for url in (f"/ssp/{ssp_id}/poam", f"/ssp/{ssp_id}/poam/add", f"/ssp/{ssp_id}"):
         assert intro in logged_in_user.get(url).get_data(as_text=True), url
+
+
+# --- Risks with ticket links in the POA&M (decision 20261207-0955) --------------
+
+_TICKETS = ("https://jira.example.com/browse/SEC-1", "https://github.com/org/repo/issues/2")
+
+
+def _add_risk(*scope_ids, title="Unpatched server", urls=_TICKETS, **fields):
+    """Add a risk with one component per given scope id."""
+    from scaffold.apps.risk.models import Risk, RiskChance, RiskImpact, RiskTicketLink
+
+    risk = Risk(title=title, description="d", impact=RiskImpact.MAJOR, chance=RiskChance.LIKELY, **fields)
+    risk.components = [Component(name=f"Component {i}", context_scope_id=sid) for i, sid in enumerate(scope_ids)]
+    risk.ticket_links = [RiskTicketLink(label="Ticket", url=url, sort_order=i) for i, url in enumerate(urls)]
+    db.session.add(risk)
+    db.session.commit()
+    return risk
+
+
+def _poam_page(client, ssp_id):
+    response = client.get(f"/ssp/{ssp_id}/poam")
+    assert response.status_code == 200
+    return response.get_data(as_text=True)
+
+
+def _poam_counts(page):
+    """Return the total, open and completed counts."""
+    return [int(n) for n in re.findall(r'<p class="text-2xl font-bold [^"]*">(\d+)</p>', page)][:3]
+
+
+def test_poam_shows_risk_with_ticket_links(ssp_app, scope_with_ssp, logged_in_user):
+    scope_id, ssp_id = scope_with_ssp
+    owner = User(email="owner@example.com", first_name="Robin", last_name="Owner", status=UserStatus.ACTIVE)
+    owner.set_password(_PASSWORD)
+    # Two components in the same scope must still give one row.
+    risk = _add_risk(scope_id, scope_id, treatment_owner=owner, treatment_due_date=date(2027, 1, 15))
+
+    page = _poam_page(logged_in_user, ssp_id)
+
+    assert page.count("Unpatched server") == 1
+    for url in _TICKETS:
+        assert f'href="{url}" target="_blank" rel="noopener noreferrer"' in page
+    for text in ("Robin Owner", "2027-01-15", ">Risk</span>", f'href="/risk/{risk.id}/edit"'):
+        assert text in page
+    assert "No POA&amp;M items yet." not in page
+
+
+def test_poam_shows_risk_in_every_plan_it_belongs_to(ssp_app, scope_with_ssp, logged_in_user):
+    scope_id, ssp_id = scope_with_ssp
+    other = ContextScope(name="Other System", operational_status="operational")
+    db.session.add(other)
+    db.session.commit()
+    logged_in_user.post(f"/ssp/create/{other.id}")
+    other_ssp_id = SSPlan.query.filter_by(context_scope_id=other.id).one().id
+    _add_risk(scope_id, other.id, title="Shared risk")
+    _add_risk(other.id, title="Only in other")
+
+    page, other_page = _poam_page(logged_in_user, ssp_id), _poam_page(logged_in_user, other_ssp_id)
+
+    assert "Shared risk" in page and "Shared risk" in other_page
+    assert "Only in other" not in page and "Only in other" in other_page
+
+
+def test_poam_hides_closed_risks_and_risks_without_links(ssp_app, scope_with_ssp, logged_in_user):
+    scope_id, ssp_id = scope_with_ssp
+    _add_risk(scope_id, title="Closed risk", closed_at=datetime.now(UTC))
+    _add_risk(scope_id, title="No tickets", urls=())
+
+    page = _poam_page(logged_in_user, ssp_id)
+
+    assert "Closed risk" not in page and "No tickets" not in page
+    assert "No POA&amp;M items yet." in page
+
+
+def test_poam_counts_include_risks(ssp_app, scope_with_ssp, logged_in_user):
+    scope_id, ssp_id = scope_with_ssp
+    logged_in_user.post(f"/ssp/{ssp_id}/poam/add", data=_poam_payload())
+    _add_risk(scope_id, title="Open risk")
+    assert _poam_counts(_poam_page(logged_in_user, ssp_id)) == [2, 2, 0]
+
+    _add_risk(scope_id, title="Mitigated risk", mitigated_at=datetime.now(UTC))
+    page = _poam_page(logged_in_user, ssp_id)
+
+    assert _poam_counts(page) == [3, 2, 1]
+    assert ">Completed</span>" in page.split("Mitigated risk")[1].split("</tr>")[0]
+    assert ">Open</span>" in page.split("Open risk")[1].split("</tr>")[0]
+
+
+@pytest.mark.parametrize("bad", ["javascript:alert(1)", "http://["])
+def test_poam_shows_unsafe_ticket_link_as_text(ssp_app, scope_with_ssp, logged_in_user, bad):
+    scope_id, ssp_id = scope_with_ssp
+    _add_risk(scope_id, urls=(bad,))
+
+    page = _poam_page(logged_in_user, ssp_id)
+
+    assert bad in page
+    assert f'href="{bad}"' not in page

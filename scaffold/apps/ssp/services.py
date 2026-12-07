@@ -6,6 +6,7 @@ import re
 from typing import TYPE_CHECKING
 
 from ...extensions import db
+from .forms import is_external_url
 from .models import ADRRecord, ArchitecturePrinciple
 
 if TYPE_CHECKING:
@@ -400,6 +401,38 @@ def sync_mitigation_to_poam(action: object) -> None:
             status=poam_status,
         )
         db.session.add(item)
+
+
+# ---------------------------------------------------------------------------
+# Risks with ticket links, shown live in the POA&M
+# ---------------------------------------------------------------------------
+
+
+def build_poam_risk_rows(context_scope: "ContextScope") -> list[dict]:
+    """Return a read-only POA&M row per open risk with ticket links in this scope (decision 20261207-0955)."""
+    from ..bia.models import Component
+    from ..risk.models import Risk
+
+    risks = (
+        Risk.query.filter(
+            Risk.closed_at.is_(None),
+            Risk.ticket_links.any(),
+            Risk.components.any(Component.context_scope_id == context_scope.id),
+        )
+        .order_by(Risk.treatment_due_date.is_(None), Risk.treatment_due_date, Risk.title)
+        .all()
+    )
+    return [
+        {
+            "id": risk.id,
+            "title": risk.title,
+            "links": [{"url": link.url, "clickable": is_external_url(link.url)} for link in risk.ticket_links],
+            "owner": risk.treatment_owner.full_name if risk.treatment_owner else None,
+            "due_date": risk.treatment_due_date,
+            "completed": risk.is_mitigated,
+        }
+        for risk in risks
+    ]
 
 
 def configure_adr_form(form, *, ssp: "SSPlan", editing_adr: ADRRecord | None = None) -> None:

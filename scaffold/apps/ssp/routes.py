@@ -44,6 +44,7 @@ from ..bia.utils import get_cia_impact
 from ..bia.routes import _load_export_css, _send_export_response
 from .services import (
     build_environment_summary,
+    build_poam_risk_rows,
     configure_adr_form,
     configure_ssp_edit_form,
     seed_controls,
@@ -625,9 +626,14 @@ def export_pdf(ssp_id: int):
 @bp.route("/<int:ssp_id>/poam")
 @login_required
 def poam(ssp_id: int):
-    """List all POA&M items for an SSP."""
+    """List all POA&M items for an SSP, followed by its risks with ticket links."""
     ssp = _get_ssp_or_404(ssp_id)
-    return render_template("ssp/poam.html", ssp=ssp, context=ssp.context_scope)
+    return render_template(
+        "ssp/poam.html",
+        ssp=ssp,
+        context=ssp.context_scope,
+        risk_rows=build_poam_risk_rows(ssp.context_scope),
+    )
 
 
 @bp.route("/<int:ssp_id>/poam/add", methods=["GET", "POST"])

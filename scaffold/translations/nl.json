@@ -3922,7 +3922,9 @@
       "delete_confirm": "Dit PvA-item en zijn mijlpalen verwijderen?",
       "intro": "Het POA&M wordt gebruikt om verbeteringen aan het systeem dat in dit plan is beschreven te sturen en te monitoren. Leg hier elke zwakke plek vast en volg het gedetailleerde werk in Jira.",
       "jira_link": "Jira-issue",
-      "jira_label": "Jira"
+      "jira_label": "Jira",
+      "risk_badge": "Risico",
+      "edit_risk": "Risico bewerken"
     },
     "poam_form": {
       "add_title": "PvA-item toevoegen",

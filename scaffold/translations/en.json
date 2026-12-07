@@ -3852,7 +3852,9 @@
       "delete_confirm": "Delete this POA&M item and its milestones?",
       "intro": "The POA&M is used to steer and monitor improvements to the system described in this plan. Record each weakness here and track the detailed work in Jira.",
       "jira_link": "Jira issue",
-      "jira_label": "Jira"
+      "jira_label": "Jira",
+      "risk_badge": "Risk",
+      "edit_risk": "Edit risk"
     },
     "poam_form": {
       "add_title": "Add POA&M Item",
