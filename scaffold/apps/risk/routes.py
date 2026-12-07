@@ -524,7 +524,11 @@ def edit(risk_id: int):
             links_data = _parse_ticket_links_from_form(request.form, risk.ticket_links)
             if links_data:
                 set_ticket_links(risk, links_data)
-            elif not risk.ticket_links and risk.ticket_url:
+            elif risk.ticket_links:
+                # Last link removed. Clear the legacy scalar too, or the next save restores it.
+                set_ticket_links(risk, [])
+                risk.ticket_url = None
+            elif risk.ticket_url:
                 # Backfill legacy scalar when no plural links saved yet
                 set_ticket_links(risk, [{"label": "Ticket", "url": risk.ticket_url, "sort_order": 0}])
             db.session.flush()

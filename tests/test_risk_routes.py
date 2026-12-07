@@ -371,6 +371,35 @@ def test_edit_keeps_label_of_unchanged_url(client, app, login):
     assert _links(risk) == [("Ticket", _GITHUB), ("JIRA-101", _JIRA)]
 
 
+def test_edit_removes_last_ticket_link(client, app, login):
+    risk, component_id = _risk_with_links(client, app, _JIRA)
+    risk.ticket_url = _JIRA  # set by the API and older versions, posted back by the hidden field
+    db.session.commit()
+    edit_url = f"/risk/{risk.id}/edit"
+
+    assert client.post(edit_url, data=_manual_form(component_id, ticket_url=_JIRA)).status_code == 302
+    assert _links(risk) == []
+    assert risk.ticket_url is None
+
+    # The reloaded page no longer holds the URL, so the next save cannot bring it back.
+    assert _JIRA not in client.get(edit_url).get_data(as_text=True)
+    assert client.post(edit_url, data=_manual_form(component_id, ticket_link_urls=[""], ticket_url="")).status_code == 302
+    assert _links(risk) == []
+
+
+def test_edit_converts_legacy_ticket_url(client, app, login):
+    risk, component_id = _risk_with_links(client, app)
+    risk.ticket_url = _JIRA
+    db.session.commit()
+
+    response = client.post(
+        f"/risk/{risk.id}/edit", data=_manual_form(component_id, ticket_link_urls=[""], ticket_url=_JIRA)
+    )
+
+    assert response.status_code == 302
+    assert _links(risk) == [("Ticket", _JIRA)]
+
+
 def test_edit_page_shows_ticket_urls_without_label_input(client, app, login):
     risk, _ = _risk_with_links(client, app, _JIRA, _GITHUB)
 

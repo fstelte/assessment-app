@@ -169,7 +169,7 @@ form and `tests/test_ssp_routes.py` for the POA&M.
 - [x] Task 1: Remove Discovered on from the form
 - [x] Task 2: Ticket links as URL-only rows
 - [x] Task 3: Version, docs and full test run
-- [ ] Task 4: Removing the last ticket link works
+- [x] Task 4: Removing the last ticket link works
 - [ ] Task 5: Risk rows on the POA&M page
 - [ ] Task 6: Risk rows on the plan page and in the export
 - [ ] Task 7: Docs and full test run
