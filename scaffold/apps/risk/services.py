@@ -518,8 +518,8 @@ def apply_payload_to_risk(risk: Risk, payload: Mapping[str, object] | None) -> N
 def recalculate_residuals_for_controls(control_ids: Iterable[int], *, trigger: Mapping[str, object]) -> int:
     """Recompute every residual that depends on these controls (decision 20261129-1311).
 
-    Covers non-archived threat scenarios (then synced to their risk) and open
-    standalone risks. Each changed record gets a
+    Covers non-archived threat scenarios (then synced to their risk, unless that
+    risk is closed) and open standalone risks. Each changed record gets a
     ``residual_recalculated_from_controls`` audit event naming ``trigger``.
     Returns the number of changed records. The caller commits.
     """
@@ -543,7 +543,9 @@ def recalculate_residuals_for_controls(control_ids: Iterable[int], *, trigger: M
         apply_scenario_control_residual(scenario)
         after = [scenario.residual_likelihood, scenario.residual_impact]
         if before != after:
-            sync_scenario_to_risk(scenario)
+            # The sync reopens a closed risk; a recalculation must not (20261207-1101).
+            if scenario.linked_risk is None or not scenario.linked_risk.is_closed:
+                sync_scenario_to_risk(scenario)
             log_event(
                 action="residual_recalculated_from_controls",
                 entity_type="threat_scenario",

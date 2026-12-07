@@ -812,6 +812,94 @@ def test_recalculation_skips_archived_scenarios_and_closed_risks(app, admin_clie
     assert recalculate_residuals_for_controls([control.id], trigger={"assessment_id": 0}) == 0
 
 
+def _delete_assessment(admin_client, assessment_id: int) -> None:
+    response = admin_client.post(f"/csa/assessments/{assessment_id}/delete")
+    assert response.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(Assessment, assessment_id) is None
+
+
+def test_deleting_assessments_falls_back_to_older_then_inherent(app, admin_client):
+    from scaffold.apps.risk.models import RiskChance
+
+    control = _control("MFA", CsfFunction.PROTECT)
+    older_id = _assess(control, "yyn").id
+    newest_id = _assess(control, "yyy").id
+    scenario = _scenario_with_control(admin_client, control)
+    assert scenario.residual_likelihood == 2
+
+    _delete_assessment(admin_client, newest_id)
+    assert _only_scenario().residual_likelihood == 3
+
+    _delete_assessment(admin_client, older_id)
+    scenario = _only_scenario()
+    assert scenario.residual_likelihood == scenario.likelihood == 4
+    assert scenario.residual_risk_score == scenario.risk_score
+    assert scenario.linked_risk.residual_chance is RiskChance.LIKELY
+    triggers = [event.payload["trigger"] for event in _recalc_events("threat_scenario")]
+    assert triggers == [{"deleted_assessment_id": newest_id}, {"deleted_assessment_id": older_id}]
+
+
+def test_deleting_assessment_restores_standalone_risk_and_resets_approval(app, admin_client):
+    from scaffold.apps.risk.models import RiskApprovalStatus
+
+    control = _control("MFA", CsfFunction.PROTECT)
+    assessment_id = _assess(control, "yyy").id
+    admin_client.post("/risk/new", data=_risk_form(_component(), [control]))
+    risk = _only_risk()
+    assert risk.residual_chance is not risk.chance
+    risk.approval_status = RiskApprovalStatus.APPROVED
+    db.session.commit()
+
+    _delete_assessment(admin_client, assessment_id)
+
+    risk = _only_risk()
+    assert risk.residual_chance is risk.chance
+    assert risk.approval_status is None
+    (event,) = _recalc_events("risk")
+    assert event.payload["trigger"] == {"deleted_assessment_id": assessment_id}
+
+
+@pytest.mark.parametrize(
+    "other",
+    [{"mode": AssessmentMode.STANDARD}, {"status": AssessmentStatus.SUBMITTED}],
+    ids=["standard", "not-reviewed"],
+)
+def test_deleting_other_assessment_changes_no_residual(app, admin_client, other):
+    control = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    other_id = _assess(control, "yyy", **other).id
+    _scenario_with_control(admin_client, control)
+
+    _delete_assessment(admin_client, other_id)
+
+    assert _only_scenario().residual_likelihood == 2
+    assert _recalc_events("threat_scenario") == []
+
+
+@pytest.mark.parametrize("action", ["review", "delete"])
+def test_recalculation_keeps_manually_closed_linked_risk_closed(app, admin_client, action):
+    control = _control("MFA", CsfFunction.PROTECT)
+    status = AssessmentStatus.SUBMITTED if action == "review" else AssessmentStatus.REVIEWED
+    assessment_id = _assess(control, "yyy", status=status).id
+    scenario = _scenario_with_control(admin_client, control)
+    before = scenario.residual_likelihood
+    risk = scenario.linked_risk
+    risk.closed_at = datetime.now(UTC)
+    risk_chance = risk.residual_chance
+    db.session.commit()
+
+    if action == "review":
+        admin_client.post(f"/csa/assessments/{assessment_id}", data={"review_action": "approve", "comment": "ok"})
+    else:
+        _delete_assessment(admin_client, assessment_id)
+
+    db.session.expire_all()
+    scenario = _only_scenario()
+    assert scenario.residual_likelihood != before
+    assert scenario.linked_risk.closed_at is not None
+    assert scenario.linked_risk.residual_chance is risk_chance
+
+
 def test_admin_function_edit_recalculates(app, admin_client):
     control = _assessed("MFA", None, "yyy")
     scenario = _scenario_with_control(admin_client, control, residual_likelihood="4", residual_impact="4")
