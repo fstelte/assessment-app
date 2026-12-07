@@ -1,12 +1,16 @@
 ---
 feature: 20261207-080554-risk-ticket-links-cleanup
-status: implemented
+status: planned
 created: 2026-12-07
 decisions:
   - 20261207-0807-risk-form-drops-label-and-discovered-on
+  - 20261207-0955-poam-shows-risks-with-ticket-links-live
 ---
 
 # Risk Form Ticket Links Cleanup
+
+Part 1, the form cleanup, is implemented. [Part 2](#part-2-ticket-links-in-the-poam)
+adds risks with ticket links to the POA&M and is planned.
 
 ## Overview
 
@@ -96,9 +100,9 @@ Existing issues, left as they are by choice:
 
 - Ticket links saved on the form do not show on the risk card: the
   card data in `routes.py` only includes the legacy `ticket_url`.
-- Removing the last ticket link has no effect, because an empty list is ignored.
 - The form does not check the URL scheme. Fix this before links are shown on the
-  card, because a `javascript:` URL would then be clickable.
+  card, because a `javascript:` URL would then be clickable. Part 2 checks the
+  scheme when it shows links in the POA&M.
 
 ## Known Limitation
 
@@ -108,3 +112,76 @@ keeps only one of them.
 ## Open Questions
 
 None.
+
+## Part 2: Ticket links in the POA&M
+
+### Overview
+
+A risk with ticket links appears in the POA&M of every security plan that has one
+of the risk's components in scope. The rows are read live from the risks and are
+read-only. See decision `20261207-0955-poam-shows-risks-with-ticket-links-live`.
+
+### User Story
+
+- As a system owner, I want the tickets of my system's risks in the POA&M, so that
+  the plan shows all improvement work without entering it twice.
+
+### Acceptance Scenarios
+
+9. **Given** a risk with two ticket links and a component in scope, **then** the
+   POA&M page, the plan page and the export each show one row with the risk title,
+   both links, the treatment owner, the due date and a "Risk" badge.
+10. **Given** a risk with two components in the same scope, **then** it appears
+    once. With components in two scopes, it appears in both plans.
+11. **Given** a risk that is closed, has no ticket links or has no component in
+    scope, **then** it is not shown.
+12. **Given** a risk that is not mitigated, **then** its status is Open. Mitigated
+    shows as Completed. Both count in the totals.
+13. **Given** a plan without POA&M items but with such a risk, **then** the row is
+    shown instead of the "no items" text.
+14. **Given** a `javascript:` or malformed ticket link (such as `http://[`), **then**
+    it is shown as text, not as a link, and the page still loads.
+15. **Given** a risk with one ticket link, **when** the link is removed on the risk
+    form and the risk is saved, **then** it is gone, also after saving again, and
+    the risk is no longer in the POA&M.
+
+### Components
+
+**Helper in `ssp/services.py`.** Finds the risks for a scope and returns the row
+data that all three templates use. It filters with `Risk.components.any(...)` and
+`Risk.ticket_links.any()`, so a risk is never returned twice. Rows are sorted by
+due date (no date last), then title. Each link is marked clickable only if it is
+an absolute `http(s)` URL, the same rule as `validate_external_url`. A URL that
+Python cannot parse is not clickable; the parser's error must not reach the page.
+
+**Module ownership.** The SSP module owns the rows and only reads `Risk`, as the
+plan's risk summary already does. A separate risk service would have one caller.
+Changing ticket links stays in the risk module.
+
+**Routes and templates.** `view`, `poam` and the export pass the rows to
+`view.html`, `poam.html` and `print.html`. The rows follow the stored items.
+The link text is the URL, because most labels are just "Ticket". Links open in a
+new tab with `rel="noopener noreferrer"`; the export shows the URLs as text. On
+the POA&M page, "Edit risk" replaces Edit and Delete.
+
+**Removing the last ticket link (`risk/routes.py`).** When a risk has links and
+the edit form posts none, the links and the legacy `ticket_url` are cleared. If
+`ticket_url` stayed, the next save would turn it into a link again. A risk that
+only has a legacy `ticket_url` still gets it converted on save.
+
+### Data, Access and Audit
+
+No schema change or migration. Access does not change: every logged-in user can
+already open risks and plans. The export now contains risk titles and ticket URLs,
+which matters when it is shared outside the organisation. Showing the rows writes
+nothing, so there are no new audit events.
+
+### Release
+
+Part of `2026.12.1`; a branch raises the version once.
+
+### Out of Scope
+
+- Milestones, costs or resources on risk rows, and live Jira status.
+- Merging a risk with a threat mitigation item about the same work. They are two
+  rows.

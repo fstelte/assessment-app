@@ -1,10 +1,10 @@
 ---
 feature: 20261207-080554-risk-ticket-links-cleanup
-status: implemented
+status: in-progress
 created: 2026-12-07
 chunk_size: adaptive
-total_tasks: 3
-estimated_lines: 190
+total_tasks: 7
+estimated_lines: 480
 ---
 
 # Risk Form Ticket Links Cleanup: Tasks
@@ -16,7 +16,12 @@ Label and Discovered on inputs from the risk form. Stored data and the API stay
 as they are. See `design.md` and decision
 `20261207-0807-risk-form-drops-label-and-discovered-on`.
 
-Tests are part of each task and go into `tests/test_risk_routes.py`.
+Tasks 4 to 7 show risks with ticket links in the POA&M of a security plan. See
+part 2 of `design.md` and decision
+`20261207-0955-poam-shows-risks-with-ticket-links-live`.
+
+Tests are part of each task. They go into `tests/test_risk_routes.py` for the risk
+form and `tests/test_ssp_routes.py` for the POA&M.
 
 ## Task List
 
@@ -83,6 +88,69 @@ Tests are part of each task and go into `tests/test_risk_routes.py`.
 - **Acceptance:** The version is the same in all three files.
 - **Evidence:** The full `pytest` run has no failures that are not also on `main`.
 
+### Part 2: Ticket links in the POA&M
+
+#### Task 4: Removing the last ticket link works
+- **Estimate:** ~40 lines, mostly tests
+- **Files:** `scaffold/apps/risk/routes.py`, `tests/test_risk_routes.py`
+- **Description:**
+  - In `edit()`, when the risk has ticket links and the form posts none, clear the
+    links and set `ticket_url` to `None`.
+  - Keep converting a legacy `ticket_url` for a risk without ticket links.
+- **Depends on:** None
+- **Acceptance:** Design scenario 15, except the POA&M part.
+- **Evidence:** A test saves twice: first without links but with the old hidden
+  `ticket_url`, then with what the reloaded page shows. The link is gone after both.
+  A second test still converts a legacy `ticket_url`.
+
+#### Task 5: Risk rows on the POA&M page
+- **Estimate:** ~140 lines
+- **Files:** `scaffold/apps/ssp/services.py`, `scaffold/apps/ssp/routes.py`,
+  `scaffold/apps/ssp/templates/ssp/poam.html`, `scaffold/translations/en.json`,
+  `scaffold/translations/nl.json`, `tests/test_ssp_routes.py`
+- **Description:**
+  - Add the helper that returns the risk rows for a scope.
+  - Show the rows after the stored items, with the "Risk" badge, links, status and
+    "Edit risk". Milestones show "—".
+  - Include the rows in the total, open and completed counts and in the check for
+    an empty list.
+  - Add translations for the badge and "Edit risk".
+- **Depends on:** None
+- **Acceptance:** Design scenarios 9 to 14 for the POA&M page, and the POA&M part
+  of 15.
+- **Evidence:** Tests pass for each of these scenarios, including a malformed link. A browser check in English
+  and Dutch shows that a long URL stays inside its column.
+
+#### Task 6: Risk rows on the plan page and in the export
+- **Estimate:** ~80 lines
+- **Files:** `scaffold/apps/ssp/routes.py`,
+  `scaffold/apps/ssp/templates/ssp/view.html`,
+  `scaffold/apps/ssp/templates/ssp/print.html`, `tests/test_ssp_routes.py`
+- **Description:**
+  - Pass the rows from Task 5 to both templates and show them after the stored
+    items. Update the counts in `view.html` and the empty check in both.
+  - The export shows URLs as text and "—" under Resources.
+- **Depends on:** Task 5
+- **Acceptance:** Design scenarios 9, 12, 13 and 14 for the plan page and export.
+- **Evidence:** Tests pass for both pages with and without stored items, and with a
+  malformed link. The
+  exported file, opened in a browser, shows the rows.
+
+#### Task 7: Docs and full test run
+- **Estimate:** ~30 lines
+- **Files:** `docs/ssp.md`, `docs/risk.md`, `docs/history.md`,
+  `specs/20261207-080554-risk-ticket-links-cleanup/release-notes.md`
+- **Description:**
+  - Describe the risk rows in `docs/ssp.md` and mention them in `docs/risk.md`.
+  - Extend the existing `2026.12.1` history entry and release notes. State that
+    exports now contain risk titles and ticket URLs. Remove the limitation about
+    the last ticket link.
+  - Do not raise the version again.
+  - Run `graphify update .` where graphify is installed.
+- **Depends on:** Tasks 4 to 6
+- **Acceptance:** The docs match the behaviour and the version is still `2026.12.1`.
+- **Evidence:** The full `pytest` run has no failures that are not also on `main`.
+
 ## Notes
 
 - **Failing tests on `main`:** before any change, 9 tests in
@@ -91,12 +159,17 @@ Tests are part of each task and go into `tests/test_risk_routes.py`.
   user and logs in with a password, while password login now forces MFA
   enrolment. Task 2 repairs the ticket link form tests. The other failures are
   not part of this feature.
-- **No parallel tasks:** tasks 1 and 2 change the same files.
-- **Out of scope:** showing ticket links on the risk card, removing the last
-  ticket link, and checking the URL scheme on the form (see `design.md`).
+- **Parallel tasks:** tasks 1 and 2 change the same files. Tasks 4 and 5 are
+  independent and can be done together.
+- **Out of scope:** showing ticket links on the risk card and checking the URL
+  scheme on the form (see `design.md`).
 
 ## Progress
 
 - [x] Task 1: Remove Discovered on from the form
 - [x] Task 2: Ticket links as URL-only rows
 - [x] Task 3: Version, docs and full test run
+- [ ] Task 4: Removing the last ticket link works
+- [ ] Task 5: Risk rows on the POA&M page
+- [ ] Task 6: Risk rows on the plan page and in the export
+- [ ] Task 7: Docs and full test run
