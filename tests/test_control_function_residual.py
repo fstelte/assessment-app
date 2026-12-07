@@ -970,6 +970,65 @@ def test_editing_control_without_function_keeps_manual_residual(app, admin_clien
     assert _recalc_events("threat_scenario") == []
 
 
+def _run_repair(app) -> str:
+    result = app.test_cli_runner().invoke(args=["recalculate-residuals"])
+    assert result.exit_code == 0, result.output
+    db.session.rollback()  # only look at what the command committed
+    return result.output
+
+
+def _delete_all_assessments_without_recalculating() -> None:
+    """Leave residuals stale, as deleting an assessment did before decision 20261207-1101."""
+
+    for assessment in Assessment.query.all():
+        db.session.delete(assessment)
+    db.session.commit()
+
+
+def test_repair_command_corrects_stale_residuals_once(app, admin_client):
+    control = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    _scenario_with_control(admin_client, control)
+    admin_client.post("/risk/new", data=_risk_form(_component(), [control], title="Standalone"))
+    _delete_all_assessments_without_recalculating()
+    assert _only_scenario().residual_likelihood == 2
+
+    assert "Recalculated residuals: 2 record(s) changed." in _run_repair(app)
+    assert "Recalculated residuals: 0 record(s) changed." in _run_repair(app)
+
+    from scaffold.apps.risk.models import Risk
+
+    scenario = _only_scenario()
+    assert scenario.residual_likelihood == 4
+    assert scenario.linked_risk.residual_chance.value == "likely"
+    assert Risk.query.filter_by(title="Standalone").one().residual_chance.value == "likely"
+    for entity_type in ("threat_scenario", "risk"):
+        (event,) = _recalc_events(entity_type)
+        assert event.payload["trigger"] == {"command": "recalculate-residuals"}
+
+
+def test_repair_command_keeps_manual_residual(app, admin_client):
+    _scenario_with_control(admin_client, _control("Policy"), residual_likelihood="2", residual_impact="1")
+    _control("MFA", CsfFunction.PROTECT)
+
+    assert "0 record(s) changed" in _run_repair(app)
+
+    scenario = _only_scenario()
+    assert (scenario.residual_likelihood, scenario.residual_impact) == (2, 1)
+
+
+def test_repair_command_keeps_manually_closed_risk_closed(app, admin_client):
+    scenario = _scenario_with_control(admin_client, _assessed("MFA", CsfFunction.PROTECT, "yyy"))
+    scenario.linked_risk.closed_at = datetime.now(UTC)
+    db.session.commit()
+    _delete_all_assessments_without_recalculating()
+
+    assert "1 record(s) changed" in _run_repair(app)
+
+    scenario = _only_scenario()
+    assert scenario.residual_likelihood == 4
+    assert scenario.linked_risk.closed_at is not None
+
+
 def test_import_with_changed_function_recalculates(app, admin_client):
     import io
     import json

@@ -403,6 +403,23 @@ def _register_cli_commands(app: Flask) -> None:
         else:
             click.echo(f"\nDry-run: {created} would be created, {updated} would be updated, {skipped} skipped.")
 
+    @app.cli.command("recalculate-residuals")
+    def recalculate_residuals() -> None:
+        """Recompute residuals that depend on classified controls (idempotent).
+
+        Runs after every upgrade to correct residuals left too low by CSA
+        deletions before decision 20261207-1101.
+        """
+
+        from .apps.csa.models import Control
+        from .apps.risk.services import recalculate_residuals_for_controls
+        from .extensions import db as _db
+
+        control_ids = [control_id for (control_id,) in _db.session.query(Control.id).filter(Control.function.isnot(None))]
+        changed = recalculate_residuals_for_controls(control_ids, trigger={"command": "recalculate-residuals"})
+        _db.session.commit()
+        click.echo(f"Recalculated residuals: {changed} record(s) changed.")
+
     @app.cli.command("encrypt-existing-secrets")
     def encrypt_existing_secrets() -> None:
         """Encrypt existing plaintext MFA secrets and backup codes (idempotent)."""
