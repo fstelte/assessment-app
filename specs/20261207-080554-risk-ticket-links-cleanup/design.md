@@ -1,6 +1,6 @@
 ---
 feature: 20261207-080554-risk-ticket-links-cleanup
-status: planned
+status: implemented
 created: 2026-12-07
 decisions:
   - 20261207-0807-risk-form-drops-label-and-discovered-on
@@ -14,7 +14,7 @@ decisions:
 
 Part 1 is the form cleanup. [Part 2](#part-2-ticket-links-in-the-poam) adds risks
 with ticket links to the POA&M. [Part 3](#part-3-residuals-follow-removed-evidence)
-corrects residuals when an assessment is deleted. Parts 1 and 2 are implemented.
+corrects residuals when an assessment is deleted.
 
 ## Overview
 
