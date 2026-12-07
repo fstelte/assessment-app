@@ -1,10 +1,10 @@
 ---
 feature: 20261207-080554-risk-ticket-links-cleanup
-status: implemented
+status: planned
 created: 2026-12-07
 chunk_size: adaptive
-total_tasks: 7
-estimated_lines: 480
+total_tasks: 12
+estimated_lines: 820
 ---
 
 # Risk Form Ticket Links Cleanup: Tasks
@@ -20,8 +20,13 @@ Tasks 4 to 7 show risks with ticket links in the POA&M of a security plan. See
 part 2 of `design.md` and decision
 `20261207-0955-poam-shows-risks-with-ticket-links-live`.
 
+Tasks 8 to 12 correct residuals when an assessment is deleted or a control's
+function is cleared. See part 3 of `design.md` and decisions `20261207-1039`,
+`20261207-1100` and `20261207-1101`.
+
 Tests are part of each task. They go into `tests/test_risk_routes.py` for the risk
-form and `tests/test_ssp_routes.py` for the POA&M.
+form, `tests/test_ssp_routes.py` for the POA&M, and the files named in tasks 8 to 11
+for the residuals.
 
 ## Task List
 
@@ -151,6 +156,92 @@ form and `tests/test_ssp_routes.py` for the POA&M.
 - **Acceptance:** The docs match the behaviour and the version is still `2026.12.1`.
 - **Evidence:** The full `pytest` run has no failures that are not also on `main`.
 
+### Part 3: Residuals follow removed evidence
+
+#### Task 8: Recalculate when an assessment is deleted
+- **Estimate:** ~95 lines, mostly tests
+- **Files:** `scaffold/apps/csa/routes.py`, `scaffold/apps/risk/services.py`,
+  `tests/test_control_function_residual.py`
+- **Description:**
+  - In `delete_assessment`, for a reviewed D/E/OE assessment: keep the control id,
+    delete, flush, recalculate with trigger `deleted_assessment_id`, then commit.
+  - Other assessments are deleted without a recalculation.
+  - In `recalculate_residuals_for_controls`, skip the sync when the scenario's linked
+    risk is closed.
+- **Depends on:** None
+- **Acceptance:** Design scenarios 16 to 19, and 24 for a review and a deletion.
+- **Evidence:** Tests that post to the delete route pass for each scenario,
+  including a threat-linked risk, a standalone risk, an approval reset and a risk
+  closed by hand. They use the `admin_client` fixture.
+
+#### Task 9: Reset the residual when a function is cleared
+- **Estimate:** ~60 lines
+- **Files:** `scaffold/apps/risk/services.py`, `scaffold/apps/admin/routes.py`,
+  `tests/test_control_function_residual.py`
+- **Description:**
+  - Add the reset option to `recalculate_residuals_for_controls`, off by default,
+    for both scenarios and standalone risks. Also update the scenario's residual
+    score and level.
+  - Use it in the admin control update only when the function goes from a value to
+    blank.
+- **Depends on:** Task 8 (same function)
+- **Acceptance:** Design scenarios 20 and 21.
+- **Evidence:** Tests pass for a scenario and a standalone risk, with and without
+  another control that has a function, and for an unchanged manual residual.
+
+#### Task 10: Block deleting a control that has assessments
+- **Estimate:** ~85 lines
+- **Files:** `scaffold/apps/admin/routes.py`, `scaffold/translations/en.json`,
+  `scaffold/translations/nl.json`, `tests/test_admin_controls.py`
+- **Description:**
+  - In `delete_control`, keep a control with any CSA and show the message.
+  - In `delete_bulk_controls`, skip and name these controls and delete the others.
+    The success message and audit event only cover the deleted ones.
+  - Add the new messages in English and Dutch, and the missing
+    `admin.controls.delete_bulk` messages: `none_selected`, `invalid_ids`,
+    `none_found` and `success`.
+  - Repair `test_single_control_delete_successful`, which fails on `main`.
+- **Depends on:** Task 9 (same file)
+- **Acceptance:** Design scenario 22.
+- **Evidence:** Tests pass for a single delete, a mixed bulk delete and a bulk
+  delete where every control is skipped. A control with a template but no
+  assessments can still be deleted. The messages show text, not translation keys.
+  The repaired test passes.
+
+#### Task 11: Repair existing residuals during the upgrade
+- **Estimate:** ~60 lines
+- **Files:** `scaffold/__init__.py`, `docker/entrypoint.sh`,
+  `ansible/roles/default_install/tasks/main.yml`,
+  `tests/test_control_function_residual.py`
+- **Description:**
+  - Add `flask recalculate-residuals`, which recalculates for all controls with a
+    function, commits and prints the number of changed records. It does not use the
+    reset option.
+  - Run it after `flask db upgrade` in the entrypoint and the Ansible role.
+- **Depends on:** Task 8, so that the repair does not reopen closed risks
+- **Acceptance:** Design scenarios 23 and 24.
+- **Evidence:** A test makes a residual stale, runs the command twice through the
+  CLI runner, and finds one correction and one audit event. Manual residuals are
+  unchanged and a risk closed by hand stays closed. `sh -n docker/entrypoint.sh` passes.
+
+#### Task 12: Docs and full test run
+- **Estimate:** ~40 lines
+- **Files:** `README.md`, `docs/risk.md`, `docs/models.md`, `docs/deployment.md`, `docs/setup.md`,
+  `docker/README.md`, `ansible/README.md`, `docs/history.md`,
+  `specs/20261207-080554-risk-ticket-links-cleanup/release-notes.md`
+- **Description:**
+  - Describe when residuals are recalculated or reset, the new audit triggers, the
+    blocked deletion and the repair command. In `docs/setup.md`, add the command after
+    the manual `flask db upgrade`.
+  - Extend the `2026.12.1` history entry and release notes. Warn that residuals can
+    go up and approvals can be reset during the upgrade, and name the records that
+    cannot be repaired.
+  - Do not raise the version again.
+  - Run `graphify update .` where graphify is installed.
+- **Depends on:** Tasks 8 to 11
+- **Acceptance:** The docs match the behaviour and the version is still `2026.12.1`.
+- **Evidence:** The full `pytest` run has no failures that are not also on `main`.
+
 ## Notes
 
 - **Failing tests on `main`:** before any change, 9 tests in
@@ -159,8 +250,12 @@ form and `tests/test_ssp_routes.py` for the POA&M.
   user and logs in with a password, while password login now forces MFA
   enrolment. Task 2 repairs the ticket link form tests. The other failures are
   not part of this feature.
+- **More failing tests on `main`:** `test_single_control_delete_successful` in
+  `test_admin_controls.py` and 6 tests in `test_csa_authorization.py`. Task 10
+  repairs the first. The others are not part of this feature.
 - **Parallel tasks:** tasks 1 and 2 change the same files. Tasks 4 and 5 are
-  independent and can be done together.
+  independent and can be done together. Tasks 9 and 11 both
+  follow task 8 and share a test file. Task 10 follows task 9.
 - **Out of scope:** showing ticket links on the risk card and checking the URL
   scheme on the form (see `design.md`).
 
@@ -173,3 +268,8 @@ form and `tests/test_ssp_routes.py` for the POA&M.
 - [x] Task 5: Risk rows on the POA&M page
 - [x] Task 6: Risk rows on the plan page and in the export
 - [x] Task 7: Docs and full test run
+- [ ] Task 8: Recalculate when an assessment is deleted
+- [ ] Task 9: Reset the residual when a function is cleared
+- [ ] Task 10: Block deleting a control that has assessments
+- [ ] Task 11: Repair existing residuals during the upgrade
+- [ ] Task 12: Docs and full test run

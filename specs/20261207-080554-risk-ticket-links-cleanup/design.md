@@ -1,16 +1,20 @@
 ---
 feature: 20261207-080554-risk-ticket-links-cleanup
-status: implemented
+status: planned
 created: 2026-12-07
 decisions:
   - 20261207-0807-risk-form-drops-label-and-discovered-on
   - 20261207-0955-poam-shows-risks-with-ticket-links-live
+  - 20261207-1039-stale-residuals-repaired-during-upgrade
+  - 20261207-1100-assessed-controls-cannot-be-deleted
+  - 20261207-1101-residual-follows-removed-evidence
 ---
 
 # Risk Form Ticket Links Cleanup
 
 Part 1 is the form cleanup. [Part 2](#part-2-ticket-links-in-the-poam) adds risks
-with ticket links to the POA&M.
+with ticket links to the POA&M. [Part 3](#part-3-residuals-follow-removed-evidence)
+corrects residuals when an assessment is deleted. Parts 1 and 2 are implemented.
 
 ## Overview
 
@@ -185,3 +189,94 @@ Part of `2026.12.1`; a branch raises the version once.
 - Milestones, costs or resources on risk rows, and live Jira status.
 - Merging a risk with a threat mitigation item about the same work. They are two
   rows.
+
+## Part 3: Residuals follow removed evidence
+
+### Overview
+
+Approving a D/E/OE assessment lowers the residual of linked threat scenarios and
+risks. Deleting that assessment does not raise it again, so the risk looks lower
+than the evidence supports. This part recalculates on deletion, closes the same gap
+for a cleared control function, and repairs existing records during the upgrade.
+
+### User Story
+
+- As a risk manager, I want the residual risk to go back up when the assessment
+  behind it is deleted, so that I do not rely on evidence that no longer exists.
+
+### Acceptance Scenarios
+
+16. **Given** a scenario whose residual is lowered by one reviewed D/E/OE
+    assessment, **when** that assessment is deleted, **then** the residual equals
+    the inherent value and the linked risk follows. The same applies to a
+    standalone risk.
+17. **Given** an older reviewed D/E/OE assessment of the same control, **when** the
+    newest is deleted, **then** the older one decides the residual.
+18. **Given** a standard or not yet reviewed assessment, **when** it is deleted,
+    **then** no residual changes.
+19. **Given** an approved risk, **when** a deletion changes its residual, **then**
+    the approval is reset and the change is audited with the deleted assessment.
+20. **Given** a control whose function is cleared, **when** no other linked control
+    has a function, **then** the residual is set to the inherent value. Otherwise it
+    is recalculated from the other controls.
+21. **Given** a control without a function, **when** it is edited, **then** manual
+    residuals of linked records do not change.
+22. **Given** a control with a self-assessment (CSA), **when** an admin deletes it, **then**
+    it is kept and a message says to delete its assessments first. A bulk delete
+    skips and names such controls and deletes the others.
+23. **Given** a residual left too low by an earlier deletion, **when** the
+    application is upgraded, **then** it is corrected. Running the repair again
+    changes and audits nothing.
+24. **Given** an active scenario whose linked risk was closed by hand, **when** a
+    review, a deletion, a cleared function or the repair changes the residual,
+    **then** the scenario is updated and the risk stays closed and unchanged.
+
+### Components
+
+**Deleting an assessment (`csa/routes.py`).** For a reviewed D/E/OE assessment,
+`delete_assessment` keeps the control id, deletes, flushes and calls
+`recalculate_residuals_for_controls` before the commit. The trigger is
+`deleted_assessment_id`. The import stays inside the function, as in the review
+code, because the risk module depends on CSA.
+
+**Closed risks (`risk/services.py`).** `sync_scenario_to_risk` reopens a closed risk
+when its scenario is active. `recalculate_residuals_for_controls` therefore skips
+the sync when the linked risk is closed. Saving the scenario still syncs as today.
+
+**Clearing a function (`risk/services.py`, `admin/routes.py`).**
+`recalculate_residuals_for_controls` gets an option to reset a record to its
+inherent values when none of its controls has a function. Only clearing a function
+uses it. Other callers must not, because it would overwrite manual residuals.
+
+**Deleting a control (`admin/routes.py`).** The single and bulk routes check for
+CSAs through the control's templates before deleting. The bulk route's existing
+messages are missing from both translation files and are added.
+
+**Repair command (`scaffold/__init__.py`).** `flask recalculate-residuals` runs the
+existing recalculation for all controls with a function and prints the number of
+changed records. `docker/entrypoint.sh` and the Ansible `default_install` role run
+it after `flask db upgrade`.
+
+### Data, Access and Audit
+
+No schema change or migration, and no role changes. Changes use the existing
+`residual_recalculated_from_controls` event. New triggers are
+`deleted_assessment_id` and, for the repair, `command`.
+
+### Release
+
+Part of `2026.12.1`; a branch raises the version once.
+
+### Known Limitations
+
+- The repair cannot correct a record that no longer has a control with a function.
+  It looks the same as a record with a manual residual.
+- The repair runs at every container start. It can reset approvals during a deploy.
+
+### Out of Scope
+
+- Archived scenarios and closed risks keep their residual, as with a review.
+- Maturity assessments are still deleted along with their control.
+- Unlinking the last control with a function on a form keeps the lowered residual
+  as the starting point for manual entry.
+- A warning in the delete dialog about affected risks.
