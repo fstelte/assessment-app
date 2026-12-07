@@ -1,6 +1,6 @@
 ---
 feature: 20261207-080554-risk-ticket-links-cleanup
-status: in-progress
+status: implemented
 created: 2026-12-07
 chunk_size: adaptive
 total_tasks: 7
@@ -172,4 +172,4 @@ form and `tests/test_ssp_routes.py` for the POA&M.
 - [x] Task 4: Removing the last ticket link works
 - [x] Task 5: Risk rows on the POA&M page
 - [x] Task 6: Risk rows on the plan page and in the export
-- [ ] Task 7: Docs and full test run
+- [x] Task 7: Docs and full test run

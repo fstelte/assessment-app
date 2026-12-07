@@ -1,6 +1,6 @@
 ---
 feature: 20261207-080554-risk-ticket-links-cleanup
-status: planned
+status: implemented
 created: 2026-12-07
 decisions:
   - 20261207-0807-risk-form-drops-label-and-discovered-on
@@ -9,8 +9,8 @@ decisions:
 
 # Risk Form Ticket Links Cleanup
 
-Part 1, the form cleanup, is implemented. [Part 2](#part-2-ticket-links-in-the-poam)
-adds risks with ticket links to the POA&M and is planned.
+Part 1 is the form cleanup. [Part 2](#part-2-ticket-links-in-the-poam) adds risks
+with ticket links to the POA&M.
 
 ## Overview
 
