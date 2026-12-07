@@ -447,7 +447,11 @@ def update_control(control_id: int):
     control.function = CsfFunction(form.function.data) if form.function.data else None
     if control.function is not previous_function:
         db.session.flush()
-        recalculate_residuals_for_controls([control.id], trigger={"control_id": control.id})
+        recalculate_residuals_for_controls(
+            [control.id],
+            trigger={"control_id": control.id},
+            reset_unclassified=control.function is None,
+        )
     db.session.commit()
     flash(_("admin.controls.flash.updated", domain=control.domain), "success")
     return redirect(url_for("admin.controls"))

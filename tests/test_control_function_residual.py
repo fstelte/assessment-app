@@ -915,6 +915,61 @@ def test_admin_function_edit_recalculates(app, admin_client):
     assert event.payload["trigger"] == {"control_id": control.id}
 
 
+def _clear_function(admin_client, control) -> None:
+    response = admin_client.post(
+        f"/admin/controls/{control.id}/update",
+        data={"control_id": control.id, "name": control.domain, "code": control.section, "function": ""},
+    )
+    assert response.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(Control, control.id).function is None
+
+
+@pytest.mark.parametrize(("with_other", "expected"), [(False, 4), (True, 3)], ids=["only-control", "other-control"])
+def test_clearing_function_updates_scenario_and_risk(app, admin_client, with_other, expected):
+    control = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    scenario = _scenario_with_control(admin_client, control)
+    if with_other:
+        scenario.controls.append(_assessed("Logging", CsfFunction.DETECT, "yyn"))
+        db.session.commit()
+    assert scenario.residual_likelihood == 2
+
+    _clear_function(admin_client, control)
+
+    scenario = _only_scenario()
+    assert (scenario.residual_likelihood, scenario.residual_impact) == (expected, scenario.impact_score)
+    assert scenario.residual_risk_score == expected * scenario.impact_score
+    assert scenario.linked_risk.residual_score() == scenario.residual_risk_score
+    (event,) = _recalc_events("threat_scenario")
+    assert event.payload["trigger"] == {"control_id": control.id}
+
+
+@pytest.mark.parametrize(
+    ("with_other", "expected"), [(False, "likely"), (True, "possible")], ids=["only-control", "other-control"]
+)
+def test_clearing_function_updates_standalone_risk(app, admin_client, with_other, expected):
+    control = _assessed("MFA", CsfFunction.PROTECT, "yyy")
+    controls = [control, _assessed("Logging", CsfFunction.DETECT, "yyn")] if with_other else [control]
+    admin_client.post("/risk/new", data=_risk_form(_component(), controls))
+    assert _only_risk().residual_chance.value == "unlikely"
+
+    _clear_function(admin_client, control)
+
+    risk = _only_risk()
+    assert (risk.residual_chance.value, risk.residual_impact) == (expected, risk.impact)
+
+
+def test_editing_control_without_function_keeps_manual_residual(app, admin_client):
+    control = _assessed("MFA", None, "yyy")
+    _scenario_with_control(admin_client, control, residual_likelihood="2", residual_impact="1")
+
+    _clear_function(admin_client, control)  # was already blank
+
+    scenario = _only_scenario()
+    assert (scenario.residual_likelihood, scenario.residual_impact) == (2, 1)
+    assert _recalc_events("threat_scenario") == []
+
+
 def test_import_with_changed_function_recalculates(app, admin_client):
     import io
     import json
