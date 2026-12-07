@@ -1,6 +1,6 @@
 ---
 feature: 20261207-080554-risk-ticket-links-cleanup
-status: in-progress
+status: implemented
 created: 2026-12-07
 chunk_size: adaptive
 total_tasks: 3
@@ -99,4 +99,4 @@ Tests are part of each task and go into `tests/test_risk_routes.py`.
 
 - [x] Task 1: Remove Discovered on from the form
 - [x] Task 2: Ticket links as URL-only rows
-- [ ] Task 3: Version, docs and full test run
+- [x] Task 3: Version, docs and full test run

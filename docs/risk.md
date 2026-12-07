@@ -24,6 +24,10 @@ The risk module provides a single workspace for tracking identified risks across
 6. Choose a treatment strategy. When selecting **Mitigate**, the form and API both require at least one CSA control reference. Accept/Avoid/Transfer strategies can omit the control.
 7. Optionally assign a treatment owner, due date, and supporting plan text before saving. The owner is also the person who approves the risk (see below).
 
+### Ticket links and discovery date
+
+Under **Ticket links**, paste the URL of each related ticket, one per row. Links added on the form get the label `Ticket`; other labels can be set through the API. The discovery date is set to today when the risk is created and can only be changed through the API (`discovered_on`).
+
 ### Changing a risk's components
 
 On the edit page (`/risk/<id>/edit`), **Related components** lists the components the risk is linked to. Remove one with its **×** button. To link more, select **Add component**: an overlay lists the eligible components that are not linked yet, as "BIA - component", with a search box. Tick the ones you need and select **Add**. **Cancel**, Esc or a click outside the overlay closes it without changes. Nothing is stored until you save the risk, and a manual risk needs at least one component. The **New risk** page still uses a multi-select.
