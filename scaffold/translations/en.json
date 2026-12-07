@@ -2310,7 +2310,6 @@
       "placeholder": "Paste a link to the delivery ticket or incident record",
       "help_text": "Optional. Attaches context for remediation work, e.g. Jira or ServiceNow.",
       "links_label": "Ticket links",
-      "link_label": "Label",
       "link_url": "URL",
       "add_link": "Add ticket link",
       "remove_link": "Remove",

@@ -233,7 +233,6 @@
       "placeholder": "Plak een link naar het werk- of incidentticket",
       "help_text": "Optioneel. Geeft extra context voor opvolging, bijvoorbeeld Jira of ServiceNow.",
       "links_label": "Ticketkoppelingen",
-      "link_label": "Label",
       "link_url": "URL",
       "add_link": "Ticketkoppeling toevoegen",
       "remove_link": "Verwijderen",

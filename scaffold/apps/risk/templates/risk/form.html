@@ -18,6 +18,15 @@
     </div>
   {% endif %}
 {%- endmacro %}
+
+{% macro ticket_link_row(url='') -%}
+<div class="ticket-link-row flex gap-2 items-center">
+  <input type="url" name="ticket_link_urls" value="{{ url }}" aria-label="{{ _('risk.ticket.link_url') }}"
+    placeholder="{{ _('risk.ticket.placeholder') }}"
+    class="flex-1 min-w-0 rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50">
+  <button type="button" class="ticket-link-remove shrink-0 text-red-400 hover:text-red-600 text-xs px-1" aria-label="{{ _('risk.ticket.remove_link') }}">✕</button>
+</div>
+{%- endmacro %}
 {% block extra_css %}
 <style nonce="{{ csp_nonce }}">
 :root {
@@ -274,31 +283,13 @@ body[data-theme="dark"] .risk-control-preview {
           {# Plural ticket links editor (US4) #}
           <label class="block text-sm font-medium text-[var(--color-text)] mb-1">{{ _('risk.ticket.links_label') }}</label>
           <div id="ticket-links-container" class="space-y-2 mb-2">
-            {% set existing_links = risk.ticket_links if risk and risk.ticket_links else [] %}
-            {% if existing_links %}
-              {% for link in existing_links %}
-                <div class="ticket-link-row flex gap-2 items-center">
-                  <input type="text" name="ticket_label_{{ loop.index0 }}" value="{{ link.label }}" maxlength="80"
-                    placeholder="{{ _('risk.ticket.link_label') }}"
-                    class="w-32 rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50">
-                  <input type="url" name="ticket_url_{{ loop.index0 }}" value="{{ link.url }}"
-                    placeholder="{{ _('risk.ticket.placeholder') }}"
-                    class="flex-1 rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50">
-                  <button type="button" class="ticket-link-remove text-red-400 hover:text-red-600 text-xs px-1" aria-label="{{ _('risk.ticket.remove_link') }}">✕</button>
-                </div>
-              {% endfor %}
+            {% for link in (risk.ticket_links if risk else []) %}
+            {{ ticket_link_row(link.url) }}
             {% else %}
-              <div class="ticket-link-row flex gap-2 items-center">
-                <input type="text" name="ticket_label_0" value="" maxlength="80"
-                  placeholder="{{ _('risk.ticket.link_label') }}"
-                  class="w-32 rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50">
-                <input type="url" name="ticket_url_0" value=""
-                  placeholder="{{ _('risk.ticket.placeholder') }}"
-                  class="flex-1 rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50">
-                <button type="button" class="ticket-link-remove text-red-400 hover:text-red-600 text-xs px-1" aria-label="{{ _('risk.ticket.remove_link') }}">✕</button>
-              </div>
-            {% endif %}
+            {{ ticket_link_row() }}
+            {% endfor %}
           </div>
+          <template id="ticket-link-template">{{ ticket_link_row() }}</template>
           <button type="button" id="add-ticket-link" class="text-sm text-primary-600 hover:underline">+ {{ _('risk.ticket.add_link') }}</button>
           <div class="text-xs text-[var(--color-muted)] mt-1">{{ _('risk.ticket.help_text') }}</div>
           {# Keep legacy hidden field for backward compat #}
@@ -493,48 +484,17 @@ body[data-theme="dark"] .risk-control-preview {
   (function () {
     var container = document.getElementById('ticket-links-container');
     var addBtn = document.getElementById('add-ticket-link');
-    if (!container || !addBtn) return;
+    var template = document.getElementById('ticket-link-template');
+    if (!container || !addBtn || !template) return;
 
-    function getRowCount() {
-      return container.querySelectorAll('.ticket-link-row').length;
-    }
-
-    function attachRemoveHandlers() {
-      container.querySelectorAll('.ticket-link-remove').forEach(function(btn) {
-        btn.onclick = null;
-        btn.addEventListener('click', function() {
-          var row = this.closest('.ticket-link-row');
-          if (row) row.remove();
-          reindexRows();
-        });
-      });
-    }
-
-    function reindexRows() {
-      container.querySelectorAll('.ticket-link-row').forEach(function(row, idx) {
-        var inputs = row.querySelectorAll('input');
-        inputs[0].name = 'ticket_label_' + idx;
-        inputs[1].name = 'ticket_url_' + idx;
-      });
-    }
-
-    addBtn.addEventListener('click', function() {
-      var idx = getRowCount();
-      var row = document.createElement('div');
-      row.className = 'ticket-link-row flex gap-2 items-center';
-      row.innerHTML =
-        '<input type="text" name="ticket_label_' + idx + '" value="" maxlength="80"' +
-        ' placeholder="{{ _("risk.ticket.link_label") }}"' +
-        ' class="w-32 rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50">' +
-        '<input type="url" name="ticket_url_' + idx + '" value=""' +
-        ' placeholder="{{ _("risk.ticket.placeholder") }}"' +
-        ' class="flex-1 rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50">' +
-        '<button type="button" class="ticket-link-remove text-red-400 hover:text-red-600 text-xs px-1" aria-label="{{ _("risk.ticket.remove_link") }}">✕</button>';
-      container.appendChild(row);
-      attachRemoveHandlers();
+    addBtn.addEventListener('click', function () {
+      container.appendChild(template.content.cloneNode(true));
     });
 
-    attachRemoveHandlers();
+    container.addEventListener('click', function (event) {
+      var btn = event.target.closest('.ticket-link-remove');
+      if (btn) btn.closest('.ticket-link-row').remove();
+    });
   })();
 })();
 </script>

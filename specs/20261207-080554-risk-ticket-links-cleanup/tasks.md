@@ -98,5 +98,5 @@ Tests are part of each task and go into `tests/test_risk_routes.py`.
 ## Progress
 
 - [x] Task 1: Remove Discovered on from the form
-- [ ] Task 2: Ticket links as URL-only rows
+- [x] Task 2: Ticket links as URL-only rows
 - [ ] Task 3: Version, docs and full test run
