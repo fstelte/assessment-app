@@ -1753,6 +1753,7 @@
         "created": "Control {domain} aangemaakt.",
         "updated": "Control {domain} bijgewerkt.",
         "deleted": "Control {domain} verwijderd.",
+        "has_assessments": "Control {domain} is niet verwijderd omdat er zelfassessments aan gekoppeld zijn. Verwijder die eerst.",
         "duplicate": "Er bestaat al een control met de naam {domain}.",
         "invalid_form": "Kan het verstuurde controlformulier niet verwerken.",
         "dataset_missing": "Kan de meegeleverde controledataset niet vinden.",
@@ -1760,7 +1761,12 @@
       },
       "delete_bulk": {
         "button": "Geselecteerde verwijderen",
-        "confirm": "Weet u zeker dat u de geselecteerde beheersmaatregelen wilt verwijderen? Dit kan niet ongedaan worden gemaakt."
+        "confirm": "Weet u zeker dat u de geselecteerde beheersmaatregelen wilt verwijderen? Dit kan niet ongedaan worden gemaakt.",
+        "none_selected": "Er zijn geen controls geselecteerd.",
+        "invalid_ids": "De geselecteerde controls konden niet worden geïdentificeerd.",
+        "none_found": "Geen overeenkomende controls gevonden.",
+        "success": "{count} control(s) verwijderd.",
+        "skipped": "Niet verwijderd omdat er zelfassessments aan gekoppeld zijn: {domains}. Verwijder eerst die assessments."
       }
     },
     "risks": {

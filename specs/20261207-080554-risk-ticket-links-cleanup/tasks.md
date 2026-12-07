@@ -270,6 +270,6 @@ for the residuals.
 - [x] Task 7: Docs and full test run
 - [x] Task 8: Recalculate when an assessment is deleted
 - [x] Task 9: Reset the residual when a function is cleared
-- [ ] Task 10: Block deleting a control that has assessments
+- [x] Task 10: Block deleting a control that has assessments
 - [ ] Task 11: Repair existing residuals during the upgrade
 - [ ] Task 12: Docs and full test run

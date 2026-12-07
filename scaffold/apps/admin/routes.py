@@ -31,7 +31,7 @@ from ...extensions import db, limiter
 from ..auth.flow import ensure_mfa_provisioning
 from ..auth.mfa import build_provisioning
 from ..csa.forms import UserRoleAssignForm, UserRoleRemoveForm
-from ..csa.models import Control, CsfFunction
+from ..csa.models import Assessment, AssessmentTemplate, Control, CsfFunction
 from ..csa.services import (
     build_control_metadata,
     import_controls_from_builtin,
@@ -308,26 +308,40 @@ def delete_bulk_controls():
         return redirect(url_for("admin.controls"))
 
     controls = db.session.query(Control).filter(Control.id.in_(control_ids)).all()
-    count = len(controls)
-    
-    if count == 0:
+    if not controls:
         flash(_("admin.controls.delete_bulk.none_found"), "info")
-    else:
-        for control in controls:
+        return redirect(url_for("admin.controls"))
+
+    # Controls with self-assessments are kept (decision 20261207-1100).
+    assessed_ids = {
+        control_id
+        for (control_id,) in db.session.query(AssessmentTemplate.control_id)
+        .join(Assessment)
+        .filter(AssessmentTemplate.control_id.in_(control_ids))
+    }
+    skipped = sorted(control.domain for control in controls if control.id in assessed_ids)
+    deletable = [control for control in controls if control.id not in assessed_ids]
+
+    if deletable:
+        count = len(deletable)
+        deleted_ids = [control.id for control in deletable]
+        for control in deletable:
             db.session.delete(control)
-        db.session.commit()
         log_event(
             action="delete_bulk",
             entity_type="control",
             user=current_user,
             details={
-                "ids": control_ids,
+                "ids": deleted_ids,
                 "count": count,
                 "description": f"Bulk deleted {count} controls",
             },
         )
+        db.session.commit()
         flash(_("admin.controls.delete_bulk.success", count=count), "success")
-        
+    if skipped:
+        flash(_("admin.controls.delete_bulk.skipped", domains=", ".join(skipped)), "warning")
+
     return redirect(url_for("admin.controls"))
 
 
@@ -484,6 +498,11 @@ def delete_control(control_id: int):
         return redirect(url_for("admin.controls"))
 
     domain_label = control.domain
+    # A control with self-assessments is kept (decision 20261207-1100).
+    if Assessment.query.join(AssessmentTemplate).filter(AssessmentTemplate.control_id == control.id).first():
+        flash(_("admin.controls.flash.has_assessments", domain=domain_label), "warning")
+        return redirect(url_for("admin.controls"))
+
     db.session.delete(control)
     db.session.commit()
     flash(_("admin.controls.flash.deleted", domain=domain_label), "info")
