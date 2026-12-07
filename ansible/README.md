@@ -31,4 +31,4 @@ Select default (system) deployment (the default value):
 ansible-playbook -i inventory/hosts.yml playbooks/deploy.yml -u deploy
 ```
 
-Both roles ensure migrations are executed (`flask db upgrade`) after the application is updated.
+Both roles ensure migrations are executed (`flask db upgrade`) after the application is updated, followed by `flask recalculate-residuals`, which corrects outdated residual risks. The Docker role does this through the container entrypoint.

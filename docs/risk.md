@@ -87,14 +87,19 @@ Every card shows its approval state: **Awaiting approval**, **Approved**, **Reje
 |---|---|
 | `risk_approved` / `risk_rejected` | The owner decides; includes the comment and the approved chance, impact, treatment, residual values and actual score |
 | `risk.updated` | Generic field audit; a reset shows `approval_*` fields changing to empty |
-| `residual_recalculated_from_controls` | A D/E/OE review, a control function change or an import moved the computed residual; includes the trigger and the before/after values |
+| `residual_recalculated_from_controls` | A D/E/OE review, the deletion of a reviewed D/E/OE assessment, a control function change, an import or the repair command moved the computed residual; includes the trigger and the before/after values |
 | `risk_synced_from_threat` | Threat sync, listing the changed fields (including `treatment_owner_id` when the threat owner changed); `approval_reset: true` when the sync voided a decision |
 
 ## Residual Computed from Controls
 
 When a standalone risk links a CSA control that has a CSF function, the residual chance and impact are computed: the inherent value minus the strongest linked control per axis (Govern/Identify/Protect/Detect → chance, Respond/Recover → impact), by 0, 1 or 2 from the control's latest reviewed D/E/OE assessment, never below the lowest level. The residual selects are then read-only and a panel shows the breakdown. This applies to the risk form, the admin register and the API; a residual posted through the API is replaced by the computed one. Threat-linked risks get the residual of their scenario through the sync.
 
-Residuals are recalculated on save, when a D/E/OE assessment of a linked control is approved, and when a control's function changes. Each change is audited as `residual_recalculated_from_controls` with its trigger (`assessment_id`, `control_id` or `control_import`). Because the residual is a material field, such a recalculation puts an approved risk back to **Awaiting approval**.
+Residuals are recalculated on save, when a D/E/OE assessment of a linked control is approved, when a reviewed one is deleted, and when a control's function changes. Each change is audited as `residual_recalculated_from_controls` with its trigger (`assessment_id`, `deleted_assessment_id`, `control_id`, `control_import` or `command`). Because the residual is a material field, such a recalculation puts an approved risk back to **Awaiting approval**.
+
+- **Deleted assessment:** the next newest reviewed D/E/OE assessment of the control counts. If there is none, the control no longer lowers the residual.
+- **Cleared function:** if no other linked control has a function, the residual is set to the inherent chance and impact, and is manual from then on.
+- **Closed risks:** a recalculation does not change or reopen a closed risk. If the risk is linked to a threat scenario, only the scenario is updated.
+- **Repair command:** `flask recalculate-residuals` recalculates every open record that links a control with a function. It runs after each upgrade (see the [deployment guide](deployment.md#residual-repair-after-an-upgrade)) and leaves correct records and manual residuals alone.
 
 ## Selecting CSA Controls for Mitigation
 
@@ -129,7 +134,7 @@ Residuals are recalculated on save, when a D/E/OE assessment of a linked control
 - **403 errors on `/risk`** – the workspace only requires a signed-in user; check that the session hasn't expired. The `/api/risks` endpoints also require the `admin` role and a fresh login.
 - **A risk disappeared from the workspace** – it was closed, by hand or by the threat sync. Find it on the Risk overview (`/risk/overview?status=closed`) and reopen it from its edit page.
 - **403 when approving or rejecting** – only the user set as the risk's owner can decide, and admins are not exempt. Assign the right owner first.
-- **Approval went back to "Awaiting approval"** – a material field (chance, impact, treatment, residual values, Mitigated, owner) changed. The audit log shows which change and who made it; threat-linked risks can be reset by the scenario sync.
+- **Approval went back to "Awaiting approval"** – a material field (chance, impact, treatment, residual values, Mitigated, owner) changed. The audit log shows which change and who made it; threat-linked risks can be reset by the scenario sync. A deleted assessment, a cleared control function or an upgrade can also change the residual.
 - **The owner I set on a threat-linked risk came back to someone else** – the owner of a threat-linked risk comes from the scenario (or its threat model) and every sync applies it again. Change the owner on the scenario instead.
 
 ## PASTA Risk Publication

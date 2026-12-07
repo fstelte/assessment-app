@@ -1,4 +1,4 @@
-# Release notes: simpler ticket links, also in the POA&M
+# Release notes: simpler ticket links, also in the POA&M, and corrected residual risks
 
 Version `2026.12.1`.
 
@@ -17,10 +17,18 @@ Version `2026.12.1`.
   risk shows as Completed, any other as Open.
 - **The last ticket link can be removed** on the risk edit page. Before, it came
   back after saving.
+- **Deleting an assessment corrects the residual risk.** When a reviewed D/E/OE
+  assessment is deleted, the residual of linked threat scenarios and risks is
+  recalculated. Before, it stayed as low as if the control was still assessed.
+- **Clearing a control's function corrects the residual risk.** If no other linked
+  control has a function, the residual goes back to the inherent value and can be
+  edited by hand.
+- **Deleting a control that has self-assessments shows a clear message** instead of
+  a server error. Delete its assessments first.
 
 ## Who can do what
 
-Nothing changes. Every logged-in user could already open both risks and security
+No roles or permissions change. Every logged-in user could already open both risks and security
 plans.
 
 ## Behaviour changes to be aware of
@@ -40,8 +48,23 @@ plans.
 - Link fields in the security plan forms reject a malformed URL such as `http://[`
   instead of failing with a server error.
 
+- **Residual risks can go up and approvals can be reset.** This happens when a
+  reviewed D/E/OE assessment is deleted, when a control's function is cleared, and
+  once during this upgrade. A corrected risk that was approved goes back to
+  **Awaiting approval**.
+- Approving or deleting an assessment no longer reopens a risk that was closed by
+  hand.
+
 ## Upgrade
 
+- **Residuals left too low by earlier deletions are corrected automatically.** Docker
+  and the Ansible roles run `flask recalculate-residuals` after the migrations. If you
+  run migrations by hand outside the container, run this command afterwards.
+- The command prints how many records changed. To see which ones, look in the audit
+  log for `residual_recalculated_from_controls` with the trigger
+  `recalculate-residuals`. Tell risk owners that they may have to approve again.
+- The container runs the command at every start. If it fails, the container does not
+  start.
 - No database migration, settings or environment variables.
 - The API is unchanged.
 - Scripts that post to the HTML form must send `ticket_link_urls` instead of
@@ -50,6 +73,13 @@ plans.
 - Translation key `risk.ticket.link_label` is removed (en, nl).
 
 ## Known limitations and follow-ups
+
+- The upgrade cannot correct a threat scenario or risk that no longer has a control
+  with a function, because its residual looks the same as one entered by hand. If you
+  deleted controls or cleared functions before, check those residuals yourself.
+- Unlinking the last control with a function from a scenario or risk keeps the lowered
+  residual, as the starting point for manual entry.
+- Maturity assessments are still deleted along with their control.
 
 These existed before this release:
 

@@ -45,7 +45,9 @@ When a threat scenario or a standalone risk links a control that has a function,
 - The amount comes from the control's latest **reviewed** D/E/OE assessment: design only = 0, design + existence = 1, design + existence + operating effectiveness = 2. Counting stops at the first No. Standard-method or unreviewed assessments give 0.
 - Per axis the strongest linked control counts (at most 2), and the residual never drops below 1.
 - The residual fields become read-only and a panel shows which control gave which reduction. Without a control that has a function, the residual stays manual.
-- Residuals are recalculated when the scenario or risk is saved, when a D/E/OE assessment is approved, and when a control's function changes. A change can reset the risk owner's approval.
+- Residuals are recalculated when the scenario or risk is saved, when a D/E/OE assessment is approved, when a reviewed one is deleted, and when a control's function changes. A change can reset the risk owner's approval.
+- If a function is cleared and no other linked control has one, the residual goes back to the inherent value and can be edited by hand.
+- A control that has self-assessments cannot be deleted. Delete its assessments first.
 
 ## Risk Assessment Workspace
 
