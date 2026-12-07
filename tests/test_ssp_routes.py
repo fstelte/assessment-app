@@ -723,3 +723,34 @@ def test_poam_shows_unsafe_ticket_link_as_text(ssp_app, scope_with_ssp, logged_i
 
     assert bad in page
     assert f'href="{bad}"' not in page
+
+
+@pytest.mark.parametrize("stored_item", [False, True])
+@pytest.mark.parametrize(("path", "clickable"), [("", True), ("/export/pdf", False)])
+def test_plan_and_export_show_risks_with_ticket_links(
+    ssp_app, scope_with_ssp, logged_in_user, path, clickable, stored_item
+):
+    scope_id, ssp_id = scope_with_ssp
+    if stored_item:
+        logged_in_user.post(f"/ssp/{ssp_id}/poam/add", data=_poam_payload())
+    owner = User(email="owner@example.com", first_name="Robin", last_name="Owner", status=UserStatus.ACTIVE)
+    owner.set_password(_PASSWORD)
+    unsafe = ("javascript:alert(1)", "http://[")
+    _add_risk(scope_id, urls=_TICKETS + unsafe, treatment_owner=owner, treatment_due_date=date(2027, 1, 15))
+    _add_risk(scope_id, title="Mitigated risk", mitigated_at=datetime.now(UTC))
+
+    response = logged_in_user.get(f"/ssp/{ssp_id}{path}")
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+
+    row = page.split("Unpatched server")[1].split("</tr>")[0]
+    for text in (*_TICKETS, *unsafe, "Robin Owner", "2027-01-15", ">Open</span>"):
+        assert text in row
+    assert row.count("href=") == (len(_TICKETS) if clickable else 0)
+    assert ">Completed</span>" in page.split("Mitigated risk")[1].split("</tr>")[0]
+    assert page.count(">Risk</span>") == 2
+    assert ("Missing MFA on admin portal" in page) is stored_item
+    assert "No POA&amp;M items recorded." not in page
+    if not path:  # the export has no counts
+        counts = re.findall(r'<p class="text-lg font-bold [^"]*">(\d+)</p>\s*<p[^>]*>(?:Total|Open|Completed)', page)
+        assert counts == (["3", "2", "1"] if stored_item else ["2", "1", "1"])

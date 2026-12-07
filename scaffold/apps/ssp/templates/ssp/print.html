@@ -391,7 +391,7 @@
         <h2 class="font-bold text-sm uppercase tracking-wide text-slate-300">{{ _('ssp.sections.poam') }}</h2>
       </div>
       <p class="px-6 pt-4 text-sm text-slate-400">{{ _('ssp.poam.intro') }}</p>
-      {% if ssp.poam_items %}
+      {% if ssp.poam_items or risk_rows %}
       <table class="w-full text-sm">
         <thead>
           <tr class="border-b border-slate-700 bg-slate-800/40">
@@ -427,6 +427,23 @@
               {% elif s == 'in_progress' %}<span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-500/15 text-blue-400">{{ _('ssp.status.in_progress') }}</span>
               {% elif s == 'delayed' %}<span class="px-2 py-0.5 rounded text-xs font-bold bg-red-500/15 text-red-400">{{ _('ssp.status.delayed') }}</span>
               {% elif s == 'cancelled' %}<span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-500/15 text-slate-400">{{ _('ssp.status.cancelled') }}</span>
+              {% else %}<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/15 text-amber-400">{{ _('ssp.status.open') }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          {% for row in risk_rows %}
+          <tr>
+            <td class="px-4 py-2 text-slate-500 align-top">{{ ssp.poam_items | length + loop.index }}</td>
+            <td class="px-4 py-2 text-white align-top">
+              <p><span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-500/15 text-blue-400">{{ _('ssp.poam.risk_badge') }}</span> {{ row.title }}</p>
+              {% for link in row.links %}<p class="text-xs text-slate-400 mt-0.5 break-all">{{ link.url }}</p>{% endfor %}
+            </td>
+            <td class="px-4 py-2 text-slate-400 align-top whitespace-nowrap">{{ row.owner or "—" }}</td>
+            <td class="px-4 py-2 text-slate-400 align-top">—</td>
+            <td class="px-4 py-2 text-slate-400 align-top whitespace-nowrap">{{ row.due_date or "—" }}</td>
+            <td class="px-4 py-2 align-top whitespace-nowrap">
+              {% if row.completed %}<span class="px-2 py-0.5 rounded text-xs font-bold bg-green-500/15 text-green-400">{{ _('ssp.status.completed') }}</span>
               {% else %}<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/15 text-amber-400">{{ _('ssp.status.open') }}</span>
               {% endif %}
             </td>

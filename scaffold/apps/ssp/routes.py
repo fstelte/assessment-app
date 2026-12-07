@@ -274,6 +274,7 @@ def view(ssp_id: int):
         risk_summary=risk_summary,
         has_dpia=has_dpia,
         threat_models=threat_models,
+        risk_rows=build_poam_risk_rows(context),
         architecture_overview_form=SSPArchitectureOverviewUploadForm(),
     )
 
@@ -608,6 +609,7 @@ def export_pdf(ssp_id: int):
         risk_summary=risk_summary,
         has_dpia=has_dpia,
         threat_models=threat_models,
+        risk_rows=build_poam_risk_rows(context),
         export_mode=True,
         export_css=_load_export_css(),
     )
