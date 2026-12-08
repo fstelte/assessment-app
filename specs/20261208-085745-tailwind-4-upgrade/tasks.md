@@ -144,4 +144,4 @@ Estimates leave out the generated `app.css`. Work happens on branch
 - [x] Task 1: Baseline screenshots and template preparation
 - [x] Task 2: Switch to Tailwind 4.3.5
 - [x] Task 3: Compare pages and fix what breaks
-- [ ] Task 4: Docs and release notes
+- [x] Task 4: Docs and release notes
