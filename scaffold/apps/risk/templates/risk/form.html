@@ -310,6 +310,17 @@ body[data-theme="dark"] .risk-control-preview {
         <p class="text-xs text-[var(--color-muted)] -mt-2 mb-4">{{ _('risk.residual.help') }}</p>
         {{ control_effect_panel(effect) }}
         {{ render_field_with_help(form.impact_areas, class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", multiple=True) }}
+        {% if from_threat_model %}
+        <p class="text-xs text-[var(--color-muted)] -mt-2" data-impact-areas-note>
+          {% if linked_scenario %}
+          {{ _('risk.managed_by_threat.impact_areas_scenario') }}
+          {% if linked_scenario_url %}<a class="text-primary-600 hover:underline font-medium" href="{{ linked_scenario_url }}">{{ _('asset_picker.open_scenario') }}</a>{% endif %}
+          {% else %}
+          {{ _('risk.managed_by_threat.impact_areas_pasta') }}
+          {% if pasta_model_url %}<a class="text-primary-600 hover:underline font-medium" href="{{ pasta_model_url }}">{{ _('risk.managed_by_threat.open_pasta_model') }}</a>{% endif %}
+          {% endif %}
+        </p>
+        {% endif %}
       </section>
 
       <section class="risk-form-card">
@@ -324,7 +335,7 @@ body[data-theme="dark"] .risk-control-preview {
         <div class="mb-4">
           <label class="block text-sm font-medium text-[var(--color-text)] mb-1" for="{{ form.treatment_owner_id.id }}">{{ form.treatment_owner_id.label.text }}</label>
           {{ form.treatment_owner_id(class_="w-full rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50") }}
-          {% if owner_from_threat %}
+          {% if from_threat_model %}
           <p class="text-xs text-[var(--color-muted)] mt-1">{{ _('risk.managed_by_threat.owner_hint') }}</p>
           {% endif %}
           {{ field_errors(form.treatment_owner_id) }}

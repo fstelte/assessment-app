@@ -99,8 +99,8 @@ Estimates include tests. Each task contains the tests for its own code.
 - **Description:**
   - Add one helper that tells whether a risk comes from a scenario or a PASTA
     conclusion. Do not change `is_threat_linked`; it also controls the residual.
-  - Add `impact_areas` to `SYNC_MANAGED_FIELDS`. For PASTA risks, disable only this
-    field and stop requiring it.
+  - Add `RiskForm.lock_impact_areas`, which disables the field and stops requiring it,
+    for both kinds of risk. On PASTA risks, lock only this field.
   - Do not write areas for these risks. Fill the disabled field from the risk on GET
     and on a failed POST.
   - Show a note, also without areas, that links to `threat.scenario_detail` or, for
@@ -164,6 +164,6 @@ Estimates include tests. Each task contains the tests for its own code.
 - [x] Task 1: Columns, migration and audit
 - [x] Task 2: Scenario field and sync
 - [x] Task 3: PASTA field and publishing
-- [ ] Task 4: Read-only on the risk edit page
+- [x] Task 4: Read-only on the risk edit page
 - [ ] Task 5: Admin submissions and API
 - [ ] Task 6: Docs and release

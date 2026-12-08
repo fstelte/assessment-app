@@ -78,8 +78,8 @@ read-only there.
 - **Ownership check:** one helper decides whether a risk is a threat-model risk.
   The edit page, admin form and API all use it. `is_threat_linked` keeps its
   current meaning (scenarios only), because it also controls the residual.
-- **`RiskForm`:** `impact_areas` joins `SYNC_MANAGED_FIELDS` for scenario-linked
-  risks. For PASTA risks, only this field is disabled and no longer required.
+- **`RiskForm`:** `lock_impact_areas` disables the field and stops requiring it, for
+  both kinds of risk. On PASTA risks, the other fields stay editable.
 - **Edit page:** does not write areas for threat-model risks. A disabled field is
   not posted, so the page fills it from the risk, also when a failed save shows
   the form again. The note also appears when there are no areas, so users know

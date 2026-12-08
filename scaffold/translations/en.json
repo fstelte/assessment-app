@@ -2268,9 +2268,12 @@
       "not_set_hint": "Mitigated – residual not set"
     },
     "managed_by_threat": {
-      "note": "This risk is managed by a threat scenario. Title, description, scoring, treatment, residual risk, components and controls are synchronised from the scenario and can only be changed there. The owner is also taken from the scenario (or its threat model).",
+      "note": "This risk is managed by a threat scenario. Title, description, scoring, impact areas, treatment, residual risk, components and controls are synchronised from the scenario and can only be changed there. The owner is also taken from the scenario (or its threat model).",
       "link": "Open scenario “{title}”",
-      "owner_hint": "Set from the threat owner; the next threat sync overwrites this."
+      "owner_hint": "Set from the threat owner; the next threat sync overwrites this.",
+      "impact_areas_scenario": "These impact areas come from the linked threat scenario and can only be changed there.",
+      "impact_areas_pasta": "These impact areas come from the PASTA risk conclusion. Change them there and publish the conclusion again.",
+      "open_pasta_model": "Open PASTA model"
     },
     "chance": {
       "rare": "Rare",

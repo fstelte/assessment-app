@@ -33,6 +33,7 @@ from .services import (
     apply_control_residual,
     configure_risk_form,
     determine_severity,
+    is_from_threat_model,
     load_thresholds,
     optional_int,
     set_impact_areas,
@@ -442,17 +443,6 @@ def create():
     )
 
 
-def _owner_from_threat(risk: Risk, linked_scenario) -> bool:
-    """True when threat sync sets this risk's owner (decision 20261118-1545)."""
-    if linked_scenario is not None:
-        return True
-    from ..threat.models import PastaRiskConclusion
-
-    return db.session.query(
-        PastaRiskConclusion.query.filter_by(published_risk_id=risk.id).exists()
-    ).scalar()
-
-
 @bp.route("/<int:risk_id>/edit", methods=["GET", "POST"])
 @login_required
 def edit(risk_id: int):
@@ -465,7 +455,7 @@ def edit(risk_id: int):
 
     # Threat-linked risks are a projection of their scenario: re-sync on every
     # visit and keep the sync-owned fields read-only (decision 20261118-0830).
-    from ..threat.models import ThreatScenario
+    from ..threat.models import PastaRiskConclusion, ThreatScenario
     from ..threat.services import sync_scenario_to_risk
     linked_scenario = ThreatScenario.query.filter_by(risk_id=risk_id).first()
     if linked_scenario:
@@ -481,6 +471,9 @@ def edit(risk_id: int):
         # The disabled select is never posted; keep the read-only list filled on
         # a re-rendered POST too (decision 20261119-0741).
         form.component_ids.data = [str(component.id) for component in risk.components]
+    from_threat_model = is_from_threat_model(risk)
+    if from_threat_model:
+        form.lock_impact_areas(risk)
     component_choices_available = bool(form.component_ids.choices) or linked_scenario is not None
 
     if request.method == "GET":
@@ -519,7 +512,8 @@ def edit(risk_id: int):
             risk.treatment_due_date = form.treatment_due_date.data
             risk.treatment_owner_id = optional_int(form.treatment_owner_id.data)
             risk.ticket_url = (form.ticket_url.data or "").strip() or None
-            set_impact_areas(risk, form.impact_areas.data or [])
+            if not from_threat_model:
+                set_impact_areas(risk, form.impact_areas.data or [])
             # Persist plural ticket links (US4)
             links_data = _parse_ticket_links_from_form(request.form, risk.ticket_links)
             if links_data:
@@ -563,6 +557,11 @@ def edit(risk_id: int):
         if linked_scenario and "threat.scenario_detail" in current_app.view_functions
         else None
     )
+    # The model page, not the conclusion form: every user can open it (decision 20261208-0638).
+    pasta_model_url = None
+    if from_threat_model and not linked_scenario and "threat.model_detail" in current_app.view_functions:
+        conclusion = PastaRiskConclusion.query.filter_by(published_risk_id=risk.id).one()
+        pasta_model_url = url_for("threat.model_detail", model_id=conclusion.finding.stage_record.threat_model_id)
 
     return render_template(
         "risk/form.html",
@@ -574,7 +573,8 @@ def edit(risk_id: int):
         severity=severity,
         linked_scenario=linked_scenario,
         linked_scenario_url=linked_scenario_url,
-        owner_from_threat=_owner_from_threat(risk, linked_scenario),
+        pasta_model_url=pasta_model_url,
+        from_threat_model=from_threat_model,
         RiskTreatmentOption=RiskTreatmentOption,
         approval=_approval_panel(risk),
         action_form=RiskActionForm(),

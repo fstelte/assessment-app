@@ -185,9 +185,12 @@
       "not_set_hint": "Gemitigeerd – restrisico niet ingevuld"
     },
     "managed_by_threat": {
-      "note": "Dit risico wordt beheerd door een dreigingsscenario. Titel, beschrijving, scoring, behandeling, restrisico, componenten en maatregelen worden vanuit het scenario gesynchroniseerd en kunnen alleen daar worden aangepast. Ook de eigenaar wordt uit het scenario (of het dreigingsmodel) overgenomen.",
+      "note": "Dit risico wordt beheerd door een dreigingsscenario. Titel, beschrijving, scoring, impactgebieden, behandeling, restrisico, componenten en maatregelen worden vanuit het scenario gesynchroniseerd en kunnen alleen daar worden aangepast. Ook de eigenaar wordt uit het scenario (of het dreigingsmodel) overgenomen.",
       "link": "Open scenario “{title}”",
-      "owner_hint": "Overgenomen van de eigenaar van de dreiging; de volgende synchronisatie met de dreiging overschrijft dit."
+      "owner_hint": "Overgenomen van de eigenaar van de dreiging; de volgende synchronisatie met de dreiging overschrijft dit.",
+      "impact_areas_scenario": "Deze impactgebieden komen uit het gekoppelde dreigingsscenario en kunnen alleen daar worden aangepast.",
+      "impact_areas_pasta": "Deze impactgebieden komen uit de PASTA-risicoconclusie. Pas ze daar aan en publiceer de conclusie opnieuw.",
+      "open_pasta_model": "Open PASTA-model"
     },
     "chance": {
       "rare": "Zeldzaam",

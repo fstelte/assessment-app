@@ -358,6 +358,22 @@ def is_threat_linked(risk: Risk) -> bool:
     return db.session.query(ThreatScenario.id).filter(ThreatScenario.risk_id == risk.id).first() is not None
 
 
+def is_from_threat_model(risk: Risk) -> bool:
+    """True when a threat scenario or a PASTA conclusion owns this risk's impact areas and owner.
+
+    Decisions 20261208-0638 and 20261118-1545.
+    """
+
+    if risk.id is None:
+        return False
+    from ..threat.models import PastaRiskConclusion  # lazy: threat imports risk
+
+    return is_threat_linked(risk) or (
+        db.session.query(PastaRiskConclusion.id).filter(PastaRiskConclusion.published_risk_id == risk.id).first()
+        is not None
+    )
+
+
 def apply_control_residual(risk: Risk) -> ControlEffect:
     """Derive a standalone risk's residual from its controls (decisions 20261129-1305/-1310).
 
