@@ -456,6 +456,13 @@ class PastaRiskConclusionForm(FlaskForm):
         coerce=int,
         description=_l("threat.pasta.risk_conclusion.help.impact"),
     )
+    impact_areas = SelectMultipleField(
+        _l("threat.scenario_form.label_impact_areas"),
+        validators=[DataRequired(message=_l("threat.pasta.risk_conclusion.impact_areas_required"))],
+        choices=[],
+        render_kw={"size": 5},
+        description=_l("threat.pasta.risk_conclusion.help.impact_areas"),
+    )
     treatment = SelectField(
         "Treatment",
         validators=[Optional()],

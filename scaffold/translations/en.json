@@ -3585,15 +3585,18 @@
         "add_scores_label": "Add Scores",
         "edit_scores_label": "Edit Scores",
         "view_in_risk_workspace": "View in risk workspace",
+        "impact_areas_required": "Select at least one impact area.",
         "help": {
           "likelihood": "How likely is this risk to occur? Use the same scale as the rest of the application.",
           "impact": "How severe would the impact be if this risk materialized?",
+          "impact_areas": "Select every part of the business that suffers if this risk materializes. Publishing copies these areas to the risk. Hold Ctrl / Cmd to select multiple.",
           "treatment": "Intended treatment strategy for this risk.",
           "publication_notes": "Optional notes shown alongside the publication action in the source workflow."
         },
         "blocked": {
           "missing_scores": "Likelihood and impact scores are required before publishing.",
           "missing_overall_score": "Overall score could not be derived. Save the scoring form first.",
+          "missing_impact_areas": "At least one impact area is required before publishing. Select it on the scoring form.",
           "missing_narrative": "A risk narrative description is required on the finding before publishing.",
           "finding_needs_revalidation": "This finding is marked for revalidation. Review it before publishing.",
           "stage_needs_revalidation": "Stage 7 requires revalidation. Earlier-stage content was updated after scoring."

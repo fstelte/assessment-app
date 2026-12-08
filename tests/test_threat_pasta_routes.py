@@ -10,6 +10,7 @@ import pytest
 
 from scaffold import create_app
 from scaffold.apps.identity.models import ROLE_ADMIN, ROLE_ASSESSMENT_MANAGER, Role, User, UserStatus
+from scaffold.apps.risk.models import Risk
 from scaffold.apps.threat.models import (
     Methodology,
     PastaFinding,
@@ -22,6 +23,7 @@ from scaffold.apps.threat.models import (
 from scaffold.apps.threat.services import initialize_pasta_stages
 from scaffold.config import Settings
 from scaffold.extensions import db
+from scaffold.models import AuditLog
 
 _PASSWORD = "Password123!"
 
@@ -424,6 +426,7 @@ def test_risk_conclusion_form_post_saves_scores(client, app, admin_user):
         data={
             "likelihood_score": "3",
             "impact_score": "4",
+            "impact_areas": ["privacy"],
             "treatment": "mitigate",
             "publication_notes": "",
         },
@@ -457,6 +460,7 @@ def test_risk_conclusion_publish_route_publishes(client, app, admin_user):
         data={
             "likelihood_score": "2",
             "impact_score": "3",
+            "impact_areas": ["privacy"],
             "treatment": "mitigate",
             "publication_notes": "",
         },
@@ -499,7 +503,7 @@ def test_risk_conclusion_publish_audit_event_logged(client, app, admin_user):
     _login(client, admin_user["email"])
     client.post(
         f"/threat/{model_id}/pasta/findings/{finding_id}/risk",
-        data={"likelihood_score": "4", "impact_score": "3", "treatment": "mitigate", "publication_notes": ""},
+        data={"likelihood_score": "4", "impact_score": "3", "impact_areas": ["privacy"], "treatment": "mitigate", "publication_notes": ""},
         follow_redirects=True,
     )
     client.post(
@@ -512,3 +516,65 @@ def test_risk_conclusion_publish_audit_event_logged(client, app, admin_user):
             event_type="pasta_risk_conclusion_published",
         ).first()
         assert event is not None
+
+
+# ---------------------------------------------------------------------------
+# Impact areas come from the conclusion (20261208-063256, Task 3)
+# ---------------------------------------------------------------------------
+
+
+def _published_areas(finding_id):
+    db.session.expire_all()
+    conclusion = db.session.get(PastaFinding, finding_id).risk_conclusion
+    risk = db.session.get(Risk, conclusion.published_risk_id)
+    return sorted(link.area.value for link in risk.impact_area_links)
+
+
+def test_conclusion_impact_areas_reach_the_risk_on_publish(client, app, admin_user):
+    model_id = _pasta_model_id(app)
+    finding_id = _stage7_finding_id(app, model_id)
+    url = f"/threat/{model_id}/pasta/findings/{finding_id}"
+    scores = {"likelihood_score": "3", "impact_score": "4", "treatment": "mitigate"}
+    _login(client, admin_user["email"])
+
+    client.post(f"{url}/risk", data={**scores, "impact_areas": ["privacy", "financial"]})
+    assert '<option selected value="financial">' in client.get(f"{url}/risk").get_data(as_text=True)
+    client.post(f"{url}/publish-risk")
+    assert _published_areas(finding_id) == ["financial", "privacy"]
+
+    client.post(f"{url}/risk", data={**scores, "impact_areas": ["regulatory"]})
+    assert _published_areas(finding_id) == ["financial", "privacy"]  # until it is published again
+    client.post(f"{url}/publish-risk")
+    assert _published_areas(finding_id) == ["regulatory"]
+
+    for event_type in ("pasta_risk_conclusion_scored", "pasta_risk_conclusion_published"):
+        events = AuditLog.query.filter_by(event_type=event_type).order_by(AuditLog.id).all()
+        assert [event.payload["impact_areas"] for event in events] == [["financial", "privacy"], ["regulatory"]]
+
+
+def test_conclusion_form_requires_an_impact_area(client, app, admin_user):
+    model_id = _pasta_model_id(app)
+    finding_id = _stage7_finding_id(app, model_id)
+    _login(client, admin_user["email"])
+
+    response = client.post(
+        f"/threat/{model_id}/pasta/findings/{finding_id}/risk",
+        data={"likelihood_score": "3", "impact_score": "4", "treatment": "mitigate"},
+    )
+
+    assert response.status_code == 200
+    assert "Select at least one impact area." in response.get_data(as_text=True)
+
+
+def test_conclusion_without_impact_areas_cannot_be_published(client, app, admin_user):
+    """A conclusion scored before the upgrade has scores but no areas."""
+    model_id = _pasta_model_id(app)
+    finding_id = _stage7_finding_id(app, model_id)
+    db.session.add(PastaRiskConclusion(finding_id=finding_id, likelihood_score=3, impact_score=4, overall_score=12))
+    db.session.commit()
+    _login(client, admin_user["email"])
+
+    response = client.post(f"/threat/{model_id}/pasta/findings/{finding_id}/publish-risk", follow_redirects=True)
+
+    assert "At least one impact area is required before publishing." in response.get_data(as_text=True)
+    assert Risk.query.count() == 0

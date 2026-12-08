@@ -680,6 +680,7 @@ def publish_pasta_conclusion_to_risk(conclusion, published_by_user) -> None:
 
     from ...extensions import db
     from ..risk.models import Risk, RiskChance, RiskImpact, RiskTreatmentOption
+    from ..risk.services import set_impact_areas
     from .models import PastaPublicationState
 
     if not conclusion.is_publishable:
@@ -714,6 +715,7 @@ def publish_pasta_conclusion_to_risk(conclusion, published_by_user) -> None:
 
     if conclusion.published_risk_id is None:
         risk = Risk(discovered_on=_dt.date.today(), **fields)
+        set_impact_areas(risk, conclusion.impact_areas)
         db.session.add(risk)
         db.session.flush()
         conclusion.published_risk_id = risk.id
@@ -722,6 +724,7 @@ def publish_pasta_conclusion_to_risk(conclusion, published_by_user) -> None:
         if risk:
             for key, value in fields.items():
                 setattr(risk, key, value)
+            set_impact_areas(risk, conclusion.impact_areas)
             if risk.closed_at:
                 risk.closed_at = None
 

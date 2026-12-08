@@ -584,6 +584,7 @@ def test_pasta_published_risk_gets_threat_model_owner(app):
         is_publishable=True,
         likelihood_score=3,
         impact_score=3,
+        impact_areas=["privacy"],
         treatment="mitigate",
         finding=SimpleNamespace(title="PASTA risk", description="d", stage_record=SimpleNamespace(threat_model=model)),
         published_risk_id=None,

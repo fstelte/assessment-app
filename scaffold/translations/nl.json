@@ -3655,15 +3655,18 @@
         "add_scores_label": "Scores toevoegen",
         "edit_scores_label": "Scores bewerken",
         "view_in_risk_workspace": "Bekijk in risicoruimte",
+        "impact_areas_required": "Selecteer minstens één impactgebied.",
         "help": {
           "likelihood": "Hoe waarschijnlijk is dit risico? Gebruik dezelfde schaal als elders in de applicatie.",
           "impact": "Hoe ernstig is de impact als dit risico zich voordoet?",
+          "impact_areas": "Selecteer elk deel van de organisatie dat schade ondervindt als dit risico zich voordoet. Bij publicatie worden deze gebieden naar het risico gekopieerd. Houd Ctrl / Cmd ingedrukt om er meerdere te selecteren.",
           "treatment": "Voorgenomen behandelstrategie voor dit risico.",
           "publication_notes": "Optionele notities bij de publicatieactie in de bronworkflow."
         },
         "blocked": {
           "missing_scores": "Kans- en impactscores zijn vereist vóór publicatie.",
           "missing_overall_score": "Totaalscore kon niet worden berekend. Sla het scoreformulier eerst op.",
+          "missing_impact_areas": "Minstens één impactgebied is vereist vóór publicatie. Selecteer dit op het scoreformulier.",
           "missing_narrative": "Een risicobeschrijving op de bevinding is vereist vóór publicatie.",
           "finding_needs_revalidation": "Deze bevinding is gemarkeerd voor hervalidatie. Beoordeel deze eerst.",
           "stage_needs_revalidation": "Fase 7 vereist hervalidatie. Eerder fase-inhoud is gewijzigd na het scoren."

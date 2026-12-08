@@ -695,6 +695,7 @@ def pasta_risk_conclusion_edit(model_id: int, finding_id: int):
         db.session.flush()
 
     form = PastaRiskConclusionForm(obj=conclusion)
+    form.impact_areas.choices = impact_area_choices()
     # Prefill coerce-safe defaults for SelectField
     if request.method == "GET" and conclusion.likelihood_score:
         form.likelihood_score.data = conclusion.likelihood_score
@@ -704,6 +705,7 @@ def pasta_risk_conclusion_edit(model_id: int, finding_id: int):
     if form.validate_on_submit():
         conclusion.likelihood_score = form.likelihood_score.data
         conclusion.impact_score = form.impact_score.data
+        conclusion.impact_areas = sorted(form.impact_areas.data)
         conclusion.treatment = form.treatment.data or "mitigate"
         conclusion.publication_notes = form.publication_notes.data
         apply_pasta_conclusion_scores(conclusion)
@@ -719,6 +721,7 @@ def pasta_risk_conclusion_edit(model_id: int, finding_id: int):
                 "finding_id": finding.id,
                 "likelihood": conclusion.likelihood_score,
                 "impact": conclusion.impact_score,
+                "impact_areas": conclusion.impact_areas,
                 "overall": conclusion.overall_score,
                 "publication_state": conclusion.publication_state.value,
             },
@@ -780,6 +783,7 @@ def pasta_publish_risk(model_id: int, finding_id: int):
                 "model_id": model.id,
                 "finding_id": finding.id,
                 "risk_id": conclusion.published_risk_id,
+                "impact_areas": conclusion.impact_areas,
                 "action": "republish" if was_republish else "publish",
             },
         )

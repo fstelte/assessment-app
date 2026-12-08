@@ -394,6 +394,7 @@ def test_pasta_risk_conclusion_is_publishable_with_all_fields(app, pasta_model):
             likelihood_score=3,
             impact_score=4,
             overall_score=12,
+            impact_areas=["privacy"],
         )
         db.session.add(conclusion)
         db.session.flush()
@@ -422,6 +423,7 @@ def test_pasta_risk_conclusion_blocked_reasons_empty_when_publishable(app, pasta
             likelihood_score=2,
             impact_score=2,
             overall_score=4,
+            impact_areas=["privacy"],
         )
         db.session.add(conclusion)
         db.session.flush()

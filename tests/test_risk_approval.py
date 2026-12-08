@@ -335,6 +335,7 @@ def test_pasta_republish_resets_on_material_change():
         is_publishable=True,
         likelihood_score=1,  # rare, was likely
         impact_score=4,
+        impact_areas=["privacy"],
         treatment="mitigate",
         finding=SimpleNamespace(
             title=risk.title,
