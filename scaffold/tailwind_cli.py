@@ -20,7 +20,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CACHE_DIR = PROJECT_ROOT / ".tailwind"
-DEFAULT_VERSION = "3.4.10"
+DEFAULT_VERSION = "4.3.5"
 
 
 class TailwindCLIError(RuntimeError):
