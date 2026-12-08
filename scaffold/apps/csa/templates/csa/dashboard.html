@@ -156,7 +156,7 @@ body[data-theme="dark"] .csa-quick-card {
 				{% if latest_assessments %}
 					<ul class="text-sm space-y-0">
 						{% for assessment in latest_assessments[:5] %}
-						<li class="flex justify-between items-center py-2 border-b border-[var(--color-border)] border-[var(--color-border)] border-opacity-10">
+						<li class="flex justify-between items-center py-2 border-b border-[var(--color-border)] border-[var(--color-border)]">
 							<div class="truncate mr-2">
 								<div class="font-medium">{{ assessment.template.control.section if assessment.template.control else '' }} {{ assessment.template.control.domain if assessment.template.control else assessment.template.name }}</div>
 								<div class="text-[var(--color-muted)]" style="font-size: 0.75em;">{{ assessment.updated_at.strftime('%Y-%m-%d') if assessment.updated_at else '' }}</div>

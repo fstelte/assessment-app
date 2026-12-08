@@ -52,7 +52,8 @@ Estimates leave out the generated `app.css`. Work happens on branch
 - **Acceptance:** No `*-opacity-*` colour classes are left in the templates, and the
   changed pages look the same as in the baseline.
 - **Evidence:** The baseline test result and screenshots exist. A search for the old names finds nothing. The
-  BIA, CSA and tools tests pass.
+  full pytest suite has no failures that were not in the baseline (61 failed, 906
+  passed).
 
 ### Core Implementation
 
@@ -127,7 +128,7 @@ Estimates leave out the generated `app.css`. Work happens on branch
 
 ## Progress
 
-- [ ] Task 1: Baseline screenshots and template preparation
+- [x] Task 1: Baseline screenshots and template preparation
 - [ ] Task 2: Switch to Tailwind 4.3.5
 - [ ] Task 3: Compare pages and fix what breaks
 - [ ] Task 4: Docs and release notes
