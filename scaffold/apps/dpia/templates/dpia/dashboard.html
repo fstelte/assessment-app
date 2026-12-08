@@ -325,7 +325,7 @@ body[data-theme="dark"] .dpia-auth-badge {
             </span>
             {% endif %}
           </div>
-          <nav class="hidden sm:flex isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
+          <nav class="hidden sm:flex isolate -space-x-px rounded-md shadow-sm" aria-label="Pagination">
             {% if pagination.has_prev %}
             <a href="{{ url_for('dpia.dashboard', page=pagination.prev_num, q=search_query, scope=selected_scope) }}" class="relative inline-flex items-center rounded-l-md px-2 py-2 text-[var(--color-muted)] ring-1 ring-inset ring-[var(--color-border)] hover:bg-[var(--color-surface)] focus:z-20 focus:outline-offset-0">
               <span class="sr-only">{{ _('pagination.previous') }}</span>

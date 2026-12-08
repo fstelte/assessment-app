@@ -124,11 +124,24 @@ Estimates leave out the generated `app.css`. Work happens on branch
 - Do not use the `docker-publish` workflow as a test. It always pushes: on this branch
   it would publish an image tagged `2026.12.2`, and a merge to `main` also updates
   `latest`.
+- Task 3 compared 131 URLs in light and dark, at 1280 and 390 px wide, in Chromium.
+  Not tested: Firefox, Safari, hover colours, and the PDFs after completing the AI Act
+  or cloud sovereignty questionnaire.
+- In v4, `hidden` no longer wins over `inline-flex`, `inline-block` or `table` on the
+  same element. Task 4 adds this to the style guide.
+- Follow-ups, not in this feature. These bugs are the same on v3:
+  - The maturity PDF has no styling, and the incident PDF has black text on dark blue.
+    Scenario 4 is therefore not fully met for these two.
+  - The Export button on the SSP page is nearly invisible in the light theme.
+  - The Edit buttons on `/admin/authentication-methods` and
+    `/admin/bia/information-labels` do not open their dialog.
+  - `/threat/<id>/scenarios/new-from-library/<id>` gives a server error, because the
+    code uses a `mitigation` field that `ThreatScenarioForm` does not have.
 - Out of scope: see `design.md`.
 
 ## Progress
 
 - [x] Task 1: Baseline screenshots and template preparation
 - [x] Task 2: Switch to Tailwind 4.3.5
-- [ ] Task 3: Compare pages and fix what breaks
+- [x] Task 3: Compare pages and fix what breaks
 - [ ] Task 4: Docs and release notes
