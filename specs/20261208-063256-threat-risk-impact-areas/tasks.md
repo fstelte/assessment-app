@@ -165,5 +165,5 @@ Estimates include tests. Each task contains the tests for its own code.
 - [x] Task 2: Scenario field and sync
 - [x] Task 3: PASTA field and publishing
 - [x] Task 4: Read-only on the risk edit page
-- [ ] Task 5: Admin submissions and API
+- [x] Task 5: Admin submissions and API
 - [ ] Task 6: Docs and release

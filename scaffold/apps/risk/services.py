@@ -441,7 +441,9 @@ def apply_payload_to_risk(risk: Risk, payload: Mapping[str, object] | None) -> N
     else:
         add_error("component_ids", "Select at least one component.")
 
-    impact_areas = _coerce_impact_areas(payload.get("impact_areas"), add_error)
+    # The threat model owns these areas: ignore the payload's (decision 20261208-0641).
+    from_threat_model = is_from_threat_model(risk)
+    impact_areas = [] if from_threat_model else _coerce_impact_areas(payload.get("impact_areas"), add_error)
 
     discovered_on = _parse_date(payload.get("discovered_on"), "discovered_on", add_error)
     treatment_due_date = _parse_date(payload.get("treatment_due_date"), "treatment_due_date", add_error)
@@ -520,7 +522,8 @@ def apply_payload_to_risk(risk: Risk, payload: Mapping[str, object] | None) -> N
     risk.components = components
     # Diff-update so kept areas are not deleted and re-inserted, which violated
     # uq_risk_impact_area on PUT.
-    set_impact_areas(risk, [area.value for area in impact_areas])
+    if not from_threat_model:
+        set_impact_areas(risk, [area.value for area in impact_areas])
     if ticket_links_data is not None:
         set_ticket_links(risk, ticket_links_data)
     for field, value in residual_updates.items():

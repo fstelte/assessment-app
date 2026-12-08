@@ -47,6 +47,7 @@ def app():
             "scaffold.apps.bia",
             "scaffold.apps.csa",
             "scaffold.apps.risk",
+            "scaffold.apps.risk.api",
             "scaffold.apps.ssp",
             "scaffold.apps.template",
             "scaffold.apps.threat",
@@ -944,4 +945,56 @@ def test_manual_risk_areas_stay_editable_and_required(app, client, login):
 
     assert client.post(f"/risk/{risk.id}/edit", data=_risk_post(component)).status_code == 200
     client.post(f"/risk/{risk.id}/edit", data=_risk_post(component, impact_areas=["financial"]))
+    assert _risk_areas(risk.id) == ["financial"]
+
+
+# ---------------------------------------------------------------------------
+# The admin form and the API leave the impact areas alone (20261208-063256, Task 5)
+# ---------------------------------------------------------------------------
+
+
+def _admin_save(client, risk_id, data):
+    return client.post(f"/admin/risks/{risk_id}", data=data).status_code == 302
+
+
+def _api_save(client, risk_id, data):
+    return client.put(f"/api/risks/{risk_id}", json=data).status_code == 200
+
+
+_SAVERS = pytest.mark.parametrize("save", [_admin_save, _api_save])
+
+
+@_SAVERS
+@pytest.mark.parametrize("source", ["scenario", "pasta"])
+@pytest.mark.parametrize("posted", [{"impact_areas": ["financial"]}, {}])
+def test_admin_and_api_keep_threat_model_areas(app, client, login, save, source, posted):
+    _make_admin(login)
+    if source == "pasta":
+        _, risk, component = _pasta_risk()
+    else:
+        scenario, risk, component = _linked_risk_with_component()
+        scenario.impact_areas = ["privacy"]
+        sync_scenario_to_risk(scenario)
+    component.context_scope.risk_assessment_human = True  # the admin form and API require this
+    db.session.commit()
+
+    assert save(client, risk.id, _risk_post(component, **posted))
+
+    assert _risk_areas(risk.id) == ["privacy"]
+    assert db.session.get(Risk, risk.id).title == "Edited"
+
+
+@_SAVERS
+def test_admin_and_api_still_require_and_save_manual_areas(app, client, login, save):
+    _make_admin(login)
+    scope, (component,) = _bia("BIA", ["App"])
+    scope.risk_assessment_human = True
+    risk = Risk(title="Manual", description="d", chance=RiskChance.POSSIBLE, impact=RiskImpact.MODERATE)
+    db.session.add(risk)
+    db.session.commit()
+
+    # Only through the API: a rejected admin form re-renders a page that is already broken (see tasks.md).
+    rejected = client.put(f"/api/risks/{risk.id}", json=_risk_post(component))
+    assert (rejected.status_code, list(rejected.get_json()["errors"])) == (400, ["impact_areas"])
+    assert save(client, risk.id, _risk_post(component, impact_areas=["financial"]))
     assert _risk_areas(risk.id) == ["financial"]
