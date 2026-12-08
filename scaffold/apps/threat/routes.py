@@ -25,6 +25,7 @@ from ..bia.models import Component as BiaComponent, ContextScope
 from ..csa.models import Control
 from ..csa.services import control_effect
 from ..identity.models import ROLE_ADMIN, ROLE_ASSESSMENT_MANAGER
+from ..risk.services import impact_area_choices
 from .forms import (
     ThreatLibraryEntryForm,
     ThreatMitigationActionForm,
@@ -101,6 +102,7 @@ def _configure_scenario_form(form: ThreatScenarioForm, threat_model: ThreatModel
     form.asset_id.choices = asset_choices
     form.asset_ids.choices = [(str(a.id), a.name) for a in threat_model.assets]
     form.owner_id.choices = user_choices()
+    form.impact_areas.choices = impact_area_choices()
     controls = Control.query.order_by(Control.domain).all()
     form.csa_control_ids.choices = [(str(c.id), f"{c.domain}") for c in controls]
     # Shown as a CSF badge next to each picker option.
@@ -693,6 +695,7 @@ def pasta_risk_conclusion_edit(model_id: int, finding_id: int):
         db.session.flush()
 
     form = PastaRiskConclusionForm(obj=conclusion)
+    form.impact_areas.choices = impact_area_choices()
     # Prefill coerce-safe defaults for SelectField
     if request.method == "GET" and conclusion.likelihood_score:
         form.likelihood_score.data = conclusion.likelihood_score
@@ -702,6 +705,7 @@ def pasta_risk_conclusion_edit(model_id: int, finding_id: int):
     if form.validate_on_submit():
         conclusion.likelihood_score = form.likelihood_score.data
         conclusion.impact_score = form.impact_score.data
+        conclusion.impact_areas = sorted(form.impact_areas.data)
         conclusion.treatment = form.treatment.data or "mitigate"
         conclusion.publication_notes = form.publication_notes.data
         apply_pasta_conclusion_scores(conclusion)
@@ -717,6 +721,7 @@ def pasta_risk_conclusion_edit(model_id: int, finding_id: int):
                 "finding_id": finding.id,
                 "likelihood": conclusion.likelihood_score,
                 "impact": conclusion.impact_score,
+                "impact_areas": conclusion.impact_areas,
                 "overall": conclusion.overall_score,
                 "publication_state": conclusion.publication_state.value,
             },
@@ -778,6 +783,7 @@ def pasta_publish_risk(model_id: int, finding_id: int):
                 "model_id": model.id,
                 "finding_id": finding.id,
                 "risk_id": conclusion.published_risk_id,
+                "impact_areas": conclusion.impact_areas,
                 "action": "republish" if was_republish else "publish",
             },
         )
@@ -892,6 +898,7 @@ def scenario_new(model_id: int):
             preconditions=form.preconditions.data,
             impact_description=form.impact_description.data,
             affected_cia=cia or None,
+            impact_areas=sorted(form.impact_areas.data or []),
             likelihood=int(form.likelihood.data),
             impact_score=int(form.impact_score.data),
             treatment=TreatmentOption(form.treatment.data) if form.treatment.data else None,
@@ -1018,6 +1025,7 @@ def scenario_edit(model_id: int, scenario_id: int):
         scenario.preconditions = form.preconditions.data
         scenario.impact_description = form.impact_description.data
         scenario.affected_cia = cia or None
+        scenario.impact_areas = sorted(form.impact_areas.data or [])
         scenario.likelihood = int(form.likelihood.data)
         scenario.impact_score = int(form.impact_score.data)
         scenario.treatment = TreatmentOption(form.treatment.data) if form.treatment.data else None

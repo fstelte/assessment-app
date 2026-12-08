@@ -358,6 +358,7 @@ def test_republish_does_not_create_duplicate_risk_row(app):
             finding_id=finding.id,
             likelihood_score=2,
             impact_score=2,
+            impact_areas=["privacy"],
         )
         db.session.add(conclusion)
         db.session.flush()

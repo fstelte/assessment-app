@@ -693,6 +693,7 @@ _DEFAULT_AUTO_AUDIT_CONFIG: Mapping[str, Mapping[str, Any]] = MappingProxyType(
                 "title",
                 "description",
                 "likelihood",
+                "impact_areas",
                 "impact_score",
                 "risk_score",
                 "risk_level",

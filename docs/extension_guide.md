@@ -27,7 +27,7 @@ This guide explains how to add new domain applications to the scaffold platform.
 
 - Place templates under `scaffold/apps/<your_app>/templates/<your_app>/`.
 - Inherit from the shared base template (`base.html`) to get the Tailwind dark-mode layout and navigation.
-- Add static files under `scaffold/apps/<your_app>/static/` and rebuild `app.css` with `poetry run tailwind` to include new template classes in the Tailwind output.
+- Add static files under `scaffold/apps/<your_app>/static/` and rebuild `app.css` to include new template classes: `poetry run tailwind -i scaffold/static/css/tailwind.css -o scaffold/static/css/app.css --minify`. See the [UI style guide](ui_styleguide.md#tailwind-build).
 
 ## 5. Forms and Services
 

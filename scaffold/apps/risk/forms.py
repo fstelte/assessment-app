@@ -6,7 +6,7 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, DateField, HiddenField, IntegerField, SelectField, SelectMultipleField, StringField, SubmitField, TextAreaField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, URL, ValidationError
 
-from .models import RiskTreatmentOption
+from .models import Risk, RiskTreatmentOption
 from ...core.i18n import gettext as _, lazy_gettext as _l
 
 
@@ -79,6 +79,15 @@ class RiskForm(FlaskForm):
             field.validators = [Optional()]
             field.flags.required = False
             field.render_kw = {**(field.render_kw or {}), "disabled": True}
+
+    def lock_impact_areas(self, risk: Risk) -> None:
+        """Show the risk's own areas read-only; posted values are ignored (decision 20261208-0638)."""
+
+        field = self.impact_areas
+        field.data = [link.area.value for link in risk.impact_area_links]
+        field.validators = [Optional()]
+        field.flags.required = False
+        field.render_kw = {**(field.render_kw or {}), "disabled": True}
 
     def validate_component_ids(self, field: SelectMultipleField) -> None:  # type: ignore[override]
         if not field.data and not self.managed_by_threat:

@@ -62,6 +62,7 @@ from ..risk.services import (
     _load_threshold_dicts,
     configure_risk_form,
     determine_severity as determine_risk_severity,
+    is_from_threat_model,
     load_thresholds,
     optional_int,
     set_impact_areas,
@@ -1456,6 +1457,9 @@ def edit_risk(risk_id: int):
         ineligible_suffix=_("admin.risks.form.ineligible_suffix"),
     )
     form.submit.label.text = _("admin.risks.form.submit_update")
+    from_threat_model = is_from_threat_model(risk)
+    if from_threat_model:
+        form.lock_impact_areas(risk)
 
     if request.method == "GET":
         form.component_ids.data = [str(component.id) for component in risk.components]
@@ -1486,7 +1490,8 @@ def edit_risk(risk_id: int):
                 risk.components = components
                 risk.controls = controls or []
                 apply_control_residual(risk)
-                set_impact_areas(risk, form.impact_areas.data or [])
+                if not from_threat_model:
+                    set_impact_areas(risk, form.impact_areas.data or [])
                 db.session.flush()
                 log_event(
                     action="risk_updated",

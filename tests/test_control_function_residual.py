@@ -452,6 +452,7 @@ def _scenario_form(asset, controls, **overrides) -> dict:
         "title": "Credential stuffing",
         "likelihood": "4",
         "impact_score": "4",
+        "impact_areas": ["operational"],
         "treatment": "mitigate",
         "status": "identified",
         "asset_ids": [str(asset.id)],

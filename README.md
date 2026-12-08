@@ -151,7 +151,7 @@ The platform offers lightweight JSON-driven localisation that allows text to be 
 
 ## Deployment
 
-- **Server process**: run `poetry run gunicorn 'scaffold:create_app()'` behind a reverse proxy such as Nginx. Set `FLASK_DEBUG=0` and terminate TLS at the proxy when `SESSION_COOKIE_SECURE=true`.
+- **Server process**: run `poetry run gunicorn --no-control-socket 'scaffold:create_app()'` behind a reverse proxy such as Nginx. Set `FLASK_DEBUG=0` and terminate TLS at the proxy when `SESSION_COOKIE_SECURE=true`.
 - **Configuration**: manage secrets with environment variables or a platform-specific secret store. At minimum set `SECRET_KEY`, `DATABASE_URL`, and restrict `SCAFFOLD_APP_MODULES` to the deployed domains.
 - **Static assets**: Bootstrap is loaded from a CDN by default. If offline assets are required, build them and mount under `scaffold/static`.
 - **Migrations**: execute `poetry run flask --app scaffold:create_app db upgrade` during deployment. Integrate with release pipelines or infrastructure hooks so migrations run before the new code serves traffic.

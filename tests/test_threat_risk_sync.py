@@ -13,8 +13,12 @@ from flask import g, request_started
 from scaffold import create_app
 from scaffold.apps.bia.models import Component, ContextScope
 from scaffold.apps.risk.models import Risk, RiskChance, RiskImpact
+from scaffold.apps.risk.services import set_impact_areas
 from scaffold.apps.threat.models import (
     AssetType,
+    PastaFinding,
+    PastaFindingType,
+    PastaRiskConclusion,
     ScenarioStatus,
     StrideCategory,
     ThreatModel,
@@ -22,7 +26,7 @@ from scaffold.apps.threat.models import (
     ThreatScenario,
     TreatmentOption,
 )
-from scaffold.apps.threat.services import _components_for_scenario, sync_scenario_to_risk
+from scaffold.apps.threat.services import _components_for_scenario, initialize_pasta_stages, sync_scenario_to_risk
 from scaffold.config import Settings
 from scaffold.extensions import db
 from scaffold.models.audit import AuditLog
@@ -43,6 +47,7 @@ def app():
             "scaffold.apps.bia",
             "scaffold.apps.csa",
             "scaffold.apps.risk",
+            "scaffold.apps.risk.api",
             "scaffold.apps.ssp",
             "scaffold.apps.template",
             "scaffold.apps.threat",
@@ -584,6 +589,7 @@ def test_pasta_published_risk_gets_threat_model_owner(app):
         is_publishable=True,
         likelihood_score=3,
         impact_score=3,
+        impact_areas=["privacy"],
         treatment="mitigate",
         finding=SimpleNamespace(title="PASTA risk", description="d", stage_record=SimpleNamespace(threat_model=model)),
         published_risk_id=None,
@@ -732,7 +738,7 @@ def test_linked_risk_read_only_list_survives_failed_post(app, client, login):
     """The disabled select is not posted; a re-rendered page still lists the components."""
     _, risk, component = _linked_risk_with_component()
 
-    response = client.post(f"/risk/{risk.id}/edit", data={"impact_areas": ["not-an-area"]})
+    response = client.post(f"/risk/{risk.id}/edit", data={"ticket_url": "not-a-url"})
 
     assert response.status_code == 200
     assert f'data-value="{component.id}"' in response.get_data(as_text=True)
@@ -756,3 +762,239 @@ def test_manual_risk_edit_has_add_component_picker(app, client, login):
     assert "Add component" in html
     assert f'data-value="{component.id}"' in html
     assert "data-asset-picker" not in client.get("/risk/new").get_data(as_text=True)
+
+
+# ---------------------------------------------------------------------------
+# Impact areas come from the scenario (20261208-063256, Task 2)
+# ---------------------------------------------------------------------------
+
+
+def _risk_areas(risk_id):
+    db.session.expire_all()
+    return sorted(link.area.value for link in db.session.get(Risk, risk_id).impact_area_links)
+
+
+def test_mitigate_scenario_gives_its_impact_areas_to_the_risk(app, client, login):
+    _make_admin(login)
+    model, (front,) = _model(None, ["Frontend"])
+    db.session.commit()
+    data = {**_SCENARIO_POST, "asset_ids": [str(front.id)], "treatment": "mitigate"}
+
+    client.post(f"/threat/{model.id}/scenarios/new", data={**data, "impact_areas": ["privacy", "financial"]})
+
+    scenario = ThreatScenario.query.one()
+    assert scenario.impact_areas == ["financial", "privacy"]
+    assert _risk_areas(scenario.risk_id) == ["financial", "privacy"]
+    detail = client.get(f"/threat/{model.id}/scenarios/{scenario.id}").get_data(as_text=True)
+    assert "Impact areas" in detail and "Financial" in detail
+    edit = client.get(f"/threat/{model.id}/scenarios/{scenario.id}/edit").get_data(as_text=True)
+    assert '<option selected value="privacy">' in edit
+
+    client.post(f"/threat/{model.id}/scenarios/{scenario.id}/edit", data={**data, "impact_areas": ["regulatory"]})
+
+    assert _risk_areas(scenario.risk_id) == ["regulatory"]
+    (event,) = _sync_events(db.session.get(Risk, scenario.risk_id))
+    assert event.payload["changes"]["impact_areas"] == {"before": ["financial", "privacy"], "after": ["regulatory"]}
+
+
+@pytest.mark.parametrize(("treatment", "saved"), [("mitigate", False), ("accept", True), ("", True)])
+def test_impact_areas_are_required_only_for_mitigate(app, client, login, treatment, saved):
+    _make_admin(login)
+    model, (front,) = _model(None, ["Frontend"])
+    scenario = _scenario(model, assigned=[front])
+    db.session.commit()
+    data = {**_SCENARIO_POST, "asset_ids": [str(front.id)], "treatment": treatment}
+
+    for path in ("new", f"{scenario.id}/edit"):
+        response = client.post(f"/threat/{model.id}/scenarios/{path}", data=data)
+        assert response.status_code == (302 if saved else 200)
+        error_shown = "Select at least one impact area when the treatment is Mitigate." in response.get_data(as_text=True)
+        assert error_shown is not saved
+
+    assert ThreatScenario.query.filter_by(title="Renamed").count() == (2 if saved else 0)
+
+
+def test_opening_the_risk_keeps_the_scenario_areas(app, client, login):
+    scenario, risk = _synced_scenario()
+    scenario.impact_areas = ["operational", "privacy"]
+    sync_scenario_to_risk(scenario)
+    db.session.commit()
+
+    assert client.get(f"/risk/{risk.id}/edit").status_code == 200
+
+    assert _risk_areas(risk.id) == ["operational", "privacy"]
+
+
+def test_scenario_without_areas_clears_the_risk(app):
+    scenario, risk = _synced_scenario()
+    scenario.impact_areas = ["privacy"]
+    sync_scenario_to_risk(scenario)
+    scenario.impact_areas = None  # as left by the migration
+    sync_scenario_to_risk(scenario)
+    db.session.commit()
+
+    assert _risk_areas(risk.id) == []
+
+
+# ---------------------------------------------------------------------------
+# Impact areas are read-only on the risk edit page (20261208-063256, Task 4)
+# ---------------------------------------------------------------------------
+
+
+def _areas_select(html):
+    """The impact areas <select>, from its opening tag to its closing tag."""
+    start = html.index("<select", html.rindex("<label", 0, html.index('name="impact_areas"')))
+    return html[start : html.index("</select>", start)]
+
+
+def _pasta_risk(areas=("privacy",)):
+    """A risk published from a PASTA conclusion, with the component its form requires."""
+    _, (component,) = _bia("BIA", ["App"])
+    model = ThreatModel(title="PASTA", methodology="PASTA")
+    db.session.add(model)
+    db.session.flush()
+    initialize_pasta_stages(model)
+    db.session.flush()
+    stage = next(s for s in model.pasta_stages if s.stage_code == "risk_impact_analysis")
+    finding = PastaFinding(
+        stage_record_id=stage.id, finding_type=PastaFindingType.RISK_CONCLUSION, title="Forged token", description="d"
+    )
+    db.session.add(finding)
+    db.session.flush()
+    risk = Risk(title="Forged token", description="d", chance=RiskChance.POSSIBLE, impact=RiskImpact.MODERATE)
+    set_impact_areas(risk, list(areas))
+    risk.components = [component]
+    db.session.add(risk)
+    db.session.flush()
+    db.session.add(PastaRiskConclusion(finding_id=finding.id, published_risk_id=risk.id, impact_areas=list(areas)))
+    db.session.commit()
+    return model, risk, component
+
+
+def _risk_post(component, **overrides):
+    return {
+        "title": "Edited",
+        "description": "d",
+        "impact": "moderate",
+        "chance": "possible",
+        "treatment": "accept",
+        "component_ids": [str(component.id)],
+        **overrides,
+    }
+
+
+@pytest.mark.parametrize("areas", [["privacy"], []])
+def test_linked_risk_shows_scenario_areas_read_only(app, client, login, areas):
+    scenario, risk, _ = _linked_risk_with_component()
+    scenario.impact_areas = areas
+    db.session.commit()
+
+    html = client.get(f"/risk/{risk.id}/edit").get_data(as_text=True)
+
+    assert "disabled" in _areas_select(html).split(">")[0]
+    assert ('<option selected value="privacy">' in _areas_select(html)) is bool(areas)
+    note = html[html.index("data-impact-areas-note") :].split("</p>")[0]
+    assert f'href="/threat/{scenario.threat_model_id}/scenarios/{scenario.id}"' in note
+
+    response = client.post(f"/risk/{risk.id}/edit", data={"impact_areas": ["financial"], "treatment_plan": "Patch"})
+
+    assert response.status_code == 302
+    assert _risk_areas(risk.id) == areas
+    assert db.session.get(Risk, risk.id).treatment_plan == "Patch"
+
+
+@pytest.mark.parametrize("areas", [["privacy"], []])
+def test_pasta_risk_locks_only_the_impact_areas(app, client, login, areas):
+    model, risk, component = _pasta_risk(areas)
+
+    html = client.get(f"/risk/{risk.id}/edit").get_data(as_text=True)
+
+    assert "disabled" in _areas_select(html).split(">")[0]
+    title_input = html[html.rindex("<input", 0, html.index('name="title"')) :].split(">")[0]
+    assert "disabled" not in title_input
+    note = html[html.index("data-impact-areas-note") :].split("</p>")[0]
+    assert f'href="/threat/{model.id}"' in note
+    assert client.get(f"/threat/{model.id}").status_code == 200  # this user has no role
+
+    response = client.post(f"/risk/{risk.id}/edit", data=_risk_post(component, impact_areas=["financial"]))
+
+    assert response.status_code == 302
+    assert _risk_areas(risk.id) == areas
+    assert db.session.get(Risk, risk.id).title == "Edited"
+
+
+def test_failed_save_still_shows_the_locked_areas(app, client, login):
+    _, risk, component = _pasta_risk()
+
+    response = client.post(f"/risk/{risk.id}/edit", data=_risk_post(component, title=""))
+
+    assert response.status_code == 200
+    assert '<option selected value="privacy">' in _areas_select(response.get_data(as_text=True))
+
+
+def test_manual_risk_areas_stay_editable_and_required(app, client, login):
+    _, (component,) = _bia("BIA", ["App"])
+    risk = Risk(title="Manual", description="d", chance=RiskChance.POSSIBLE, impact=RiskImpact.MODERATE)
+    risk.components = [component]
+    db.session.add(risk)
+    db.session.commit()
+
+    html = client.get(f"/risk/{risk.id}/edit").get_data(as_text=True)
+    assert "disabled" not in _areas_select(html).split(">")[0]
+    assert "data-impact-areas-note" not in html
+
+    assert client.post(f"/risk/{risk.id}/edit", data=_risk_post(component)).status_code == 200
+    client.post(f"/risk/{risk.id}/edit", data=_risk_post(component, impact_areas=["financial"]))
+    assert _risk_areas(risk.id) == ["financial"]
+
+
+# ---------------------------------------------------------------------------
+# The admin form and the API leave the impact areas alone (20261208-063256, Task 5)
+# ---------------------------------------------------------------------------
+
+
+def _admin_save(client, risk_id, data):
+    return client.post(f"/admin/risks/{risk_id}", data=data).status_code == 302
+
+
+def _api_save(client, risk_id, data):
+    return client.put(f"/api/risks/{risk_id}", json=data).status_code == 200
+
+
+_SAVERS = pytest.mark.parametrize("save", [_admin_save, _api_save])
+
+
+@_SAVERS
+@pytest.mark.parametrize("source", ["scenario", "pasta"])
+@pytest.mark.parametrize("posted", [{"impact_areas": ["financial"]}, {}])
+def test_admin_and_api_keep_threat_model_areas(app, client, login, save, source, posted):
+    _make_admin(login)
+    if source == "pasta":
+        _, risk, component = _pasta_risk()
+    else:
+        scenario, risk, component = _linked_risk_with_component()
+        scenario.impact_areas = ["privacy"]
+        sync_scenario_to_risk(scenario)
+    component.context_scope.risk_assessment_human = True  # the admin form and API require this
+    db.session.commit()
+
+    assert save(client, risk.id, _risk_post(component, **posted))
+
+    assert _risk_areas(risk.id) == ["privacy"]
+    assert db.session.get(Risk, risk.id).title == "Edited"
+
+
+@_SAVERS
+def test_admin_and_api_still_require_and_save_manual_areas(app, client, login, save):
+    _make_admin(login)
+    scope, (component,) = _bia("BIA", ["App"])
+    scope.risk_assessment_human = True
+    risk = Risk(title="Manual", description="d", chance=RiskChance.POSSIBLE, impact=RiskImpact.MODERATE)
+    db.session.add(risk)
+    db.session.commit()
+
+    # Only through the API: a rejected admin form re-renders a page that is already broken (see tasks.md).
+    rejected = client.put(f"/api/risks/{risk.id}", json=_risk_post(component))
+    assert (rejected.status_code, list(rejected.get_json()["errors"])) == (400, ["impact_areas"])
+    assert save(client, risk.id, _risk_post(component, impact_areas=["financial"]))
+    assert _risk_areas(risk.id) == ["financial"]

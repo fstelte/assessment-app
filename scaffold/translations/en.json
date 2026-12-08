@@ -2268,9 +2268,12 @@
       "not_set_hint": "Mitigated – residual not set"
     },
     "managed_by_threat": {
-      "note": "This risk is managed by a threat scenario. Title, description, scoring, treatment, residual risk, components and controls are synchronised from the scenario and can only be changed there. The owner is also taken from the scenario (or its threat model).",
+      "note": "This risk is managed by a threat scenario. Title, description, scoring, impact areas, treatment, residual risk, components and controls are synchronised from the scenario and can only be changed there. The owner is also taken from the scenario (or its threat model).",
       "link": "Open scenario “{title}”",
-      "owner_hint": "Set from the threat owner; the next threat sync overwrites this."
+      "owner_hint": "Set from the threat owner; the next threat sync overwrites this.",
+      "impact_areas_scenario": "These impact areas come from the linked threat scenario and can only be changed there.",
+      "impact_areas_pasta": "These impact areas come from the PASTA risk conclusion. Change them there and publish the conclusion again.",
+      "open_pasta_model": "Open PASTA model"
     },
     "chance": {
       "rare": "Rare",
@@ -3279,6 +3282,8 @@
       "label_preconditions": "Preconditions",
       "label_impact_desc": "Impact description",
       "label_cia": "Affected CIA properties",
+      "label_impact_areas": "Impact areas",
+      "impact_areas_required": "Select at least one impact area when the treatment is Mitigate.",
       "label_likelihood": "Likelihood (1-5)",
       "label_impact": "Impact (1-5)",
       "label_treatment": "Treatment",
@@ -3299,6 +3304,7 @@
         "attack_vector": "Describe the technical path or method an attacker would use to exploit this threat (e.g. network request, phishing email, physical access).",
         "preconditions": "List any conditions that must be true for this attack to succeed (e.g. valid credentials required, public endpoint exposed, unpatched library).",
         "impact_description": "Describe the real-world consequences if this scenario is realised: data loss, service downtime, regulatory breach, reputational damage, etc.",
+        "impact_areas": "Select every part of the business that suffers if this scenario happens. Required when the treatment is Mitigate, because the linked risk gets its impact areas from here. Hold Ctrl / Cmd to select multiple.",
         "likelihood": "How probable is it that this threat will materialise? 1 = Rare, 2 = Unlikely, 3 = Possible, 4 = Likely, 5 = Almost certain.",
         "impact_score": "How severe would the consequences be if this scenario occurs? 1 = Negligible, 2 = Minor, 3 = Moderate, 4 = Significant, 5 = Critical.",
         "residual_likelihood": "After controls are applied, how likely is this threat to still materialise? Leave blank if controls have not yet been assessed.",
@@ -3338,6 +3344,7 @@
       "preconditions": "Preconditions",
       "impact_description": "Impact description",
       "affected_cia": "Affected CIA",
+      "impact_areas": "Impact areas",
       "likelihood_impact": "Likelihood: {likelihood} × Impact: {impact}",
       "treatment": "Treatment",
       "mitigation": "Mitigation",
@@ -3581,15 +3588,18 @@
         "add_scores_label": "Add Scores",
         "edit_scores_label": "Edit Scores",
         "view_in_risk_workspace": "View in risk workspace",
+        "impact_areas_required": "Select at least one impact area.",
         "help": {
           "likelihood": "How likely is this risk to occur? Use the same scale as the rest of the application.",
           "impact": "How severe would the impact be if this risk materialized?",
+          "impact_areas": "Select every part of the business that suffers if this risk materializes. Publishing copies these areas to the risk. Hold Ctrl / Cmd to select multiple.",
           "treatment": "Intended treatment strategy for this risk.",
           "publication_notes": "Optional notes shown alongside the publication action in the source workflow."
         },
         "blocked": {
           "missing_scores": "Likelihood and impact scores are required before publishing.",
           "missing_overall_score": "Overall score could not be derived. Save the scoring form first.",
+          "missing_impact_areas": "At least one impact area is required before publishing. Select it on the scoring form.",
           "missing_narrative": "A risk narrative description is required on the finding before publishing.",
           "finding_needs_revalidation": "This finding is marked for revalidation. Review it before publishing.",
           "stage_needs_revalidation": "Stage 7 requires revalidation. Earlier-stage content was updated after scoring."

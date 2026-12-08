@@ -36,6 +36,15 @@ On the edit page (`/risk/<id>/edit`), **Related components** lists the component
 
 For a **threat-linked risk**, the list is read-only. Its components come from the scenario's **Threatened assets** (matched by name to components in the threat model's BIA), and every sync applies them again. Select **Open scenario** under the list to go to the scenario. Users with the `admin` or `assessment_manager` role can edit its threatened assets there, with the same list and an **Add asset** overlay. A scenario must keep at least one threatened asset. Saving it with none is refused, except for old scenarios that only have the legacy single asset.
 
+### Impact areas of risks from a threat model
+
+For risks that come from a threat scenario or a PASTA conclusion, the **impact areas are set in the threat model** and are read-only on the risk edit page. A note under the field links to the scenario or the PASTA model. Only users with the `admin` or `assessment_manager` role can change them there.
+
+- **Threat scenario:** select the areas under **Impact areas** on the scenario form. At least one is required when the treatment is **Mitigate**, because only those scenarios become a risk. Saving the scenario updates the risk.
+- **PASTA conclusion:** select at least one area on the scoring form. The risk changes when the conclusion is published again.
+
+Every sync or publish makes the risk's areas equal to those in the threat model. An older scenario without areas gives a risk without areas until someone selects them on the scenario. If the scenario or conclusion is deleted, the areas can be edited on the risk again.
+
 ### Owner of threat-linked risks
 
 For risks that come from a threat scenario or a PASTA conclusion, the **owner is set by the threat**: the scenario's owner, or the threat model's owner when the scenario has none (PASTA risks always use the threat model's owner). Every sync applies it again. If neither is set, the risk owner is cleared. You can still change the owner on the risk, but the next threat sync overwrites it, and the owner field says so. To change the owner permanently, change it on the scenario or threat model. Existing linked risks pick up the threat owner at their next sync, for example with **Sync from threats** on the workspace.
@@ -119,6 +128,7 @@ Residuals are recalculated on save, when a D/E/OE assessment of a linked control
 
 - `GET /api/risks` returns an array of serialized risks including derived `score`, `severity`, component snapshots, and CSA control metadata. Responses now expose a `controls` array plus a legacy `control` key for backwards compatibility.
 - `POST /api/risks` and `PUT /api/risks/<id>` enforce the same validation rules as the UI, including the mandatory CSA control when `treatment` equals `mitigate`. Provide the list under `csa_control_ids`; the legacy `csa_control_id` field remains accepted for single-value clients.
+- For a risk that comes from a threat scenario or PASTA conclusion, `PUT` ignores `impact_areas` and does not require it. The response shows the actual areas. Change them in the threat model.
 - `DELETE /api/risks/<id>` removes the record and cascades component links/impact areas.
 - Approval fields are read-only: responses include `approval_status`, `approval_state` (`no_owner`, `awaiting`, `approved`, `rejected`), `approval_decided_at`, `approval_decided_by` and `approval_comment`. `POST` and `PUT` ignore them; there is no API to approve or reject.
 - A `PUT` without `treatment_owner_id` clears the owner, which also resets the approval. Always send the owner when updating a risk.
@@ -129,6 +139,8 @@ Residuals are recalculated on save, when a D/E/OE assessment of a linked control
 - **"Add component" says everything is already selected** – every eligible component is linked to the risk already. Components only appear when their BIA context has a risk flag enabled.
 - **No Add or × buttons on a risk's components** – the risk is linked to a threat scenario. Change the scenario's threatened assets instead (**Open scenario** under the list).
 - **"Select at least one threatened asset." when saving a scenario** – every threatened asset was removed. Add at least one with **Add asset**.
+- **Impact areas on a risk cannot be changed** – the risk comes from a threat scenario or PASTA conclusion. Follow the link under the field and change them there. For PASTA, publish the conclusion again.
+- **"Select at least one impact area when the treatment is Mitigate." when saving a scenario** – select an area under **Impact areas**. Scenarios from before version 2026.12.2 may not have one yet.
 - **CSA control required errors** – select at least one control whenever the treatment is `mitigate`. The error string is `Select at least one CSA control when the treatment strategy is Mitigate.`
 - **Overlapping severity ranges** – update the surrounding ranges so `max_score` for one severity is strictly less than the `min_score` of the next severity.
 - **403 errors on `/risk`** – the workspace only requires a signed-in user; check that the session hasn't expired. The `/api/risks` endpoints also require the `admin` role and a fresh login.
@@ -147,15 +159,16 @@ A stage-seven `PastaRiskConclusion` must satisfy all of the following before pub
 
 1. `likelihood_score` and `impact_score` are both set (1–5 scale).
 2. `overall_score` has been derived (saved via the scoring form).
-3. The parent `PastaFinding` has a non-empty `description` (serves as the risk narrative).
-4. The finding status is not `needs_revalidation`.
-5. The parent `PastaStageRecord` (stage 7) is not in `needs_revalidation` state.
+3. At least one impact area is selected.
+4. The parent `PastaFinding` has a non-empty `description` (serves as the risk narrative).
+5. The finding status is not `needs_revalidation`.
+6. The parent `PastaStageRecord` (stage 7) is not in `needs_revalidation` state.
 
 ### Publication Flow
 
 1. Open the PASTA model detail page.
 2. In stage 7, locate a `risk_conclusion` finding and click **Add Scores** (or **Edit Scores**).
-3. Set likelihood and impact (1–5), choose a treatment strategy, and optionally add publication notes.
+3. Set likelihood and impact (1–5), select the impact areas, choose a treatment strategy, and optionally add publication notes.
 4. Save — the overall score is derived from the likelihood × impact matrix (`compute_pasta_overall_score`).
 5. If all gates pass, click **Publish to Risk Workspace** — this calls `publish_pasta_conclusion_to_risk`.
 6. The linked risk workspace entry is created (or refreshed on republish). The `published_risk_id` FK on the conclusion points to it.

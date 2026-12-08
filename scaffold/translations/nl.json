@@ -185,9 +185,12 @@
       "not_set_hint": "Gemitigeerd – restrisico niet ingevuld"
     },
     "managed_by_threat": {
-      "note": "Dit risico wordt beheerd door een dreigingsscenario. Titel, beschrijving, scoring, behandeling, restrisico, componenten en maatregelen worden vanuit het scenario gesynchroniseerd en kunnen alleen daar worden aangepast. Ook de eigenaar wordt uit het scenario (of het dreigingsmodel) overgenomen.",
+      "note": "Dit risico wordt beheerd door een dreigingsscenario. Titel, beschrijving, scoring, impactgebieden, behandeling, restrisico, componenten en maatregelen worden vanuit het scenario gesynchroniseerd en kunnen alleen daar worden aangepast. Ook de eigenaar wordt uit het scenario (of het dreigingsmodel) overgenomen.",
       "link": "Open scenario “{title}”",
-      "owner_hint": "Overgenomen van de eigenaar van de dreiging; de volgende synchronisatie met de dreiging overschrijft dit."
+      "owner_hint": "Overgenomen van de eigenaar van de dreiging; de volgende synchronisatie met de dreiging overschrijft dit.",
+      "impact_areas_scenario": "Deze impactgebieden komen uit het gekoppelde dreigingsscenario en kunnen alleen daar worden aangepast.",
+      "impact_areas_pasta": "Deze impactgebieden komen uit de PASTA-risicoconclusie. Pas ze daar aan en publiceer de conclusie opnieuw.",
+      "open_pasta_model": "Open PASTA-model"
     },
     "chance": {
       "rare": "Zeldzaam",
@@ -3349,6 +3352,8 @@
       "label_preconditions": "Voorwaarden",
       "label_impact_desc": "Impactbeschrijving",
       "label_cia": "Getroffen CIA-eigenschappen",
+      "label_impact_areas": "Impactgebieden",
+      "impact_areas_required": "Selecteer minstens één impactgebied als de behandeling Mitigeren is.",
       "label_likelihood": "Waarschijnlijkheid (1-5)",
       "label_impact": "Impact (1-5)",
       "label_treatment": "Behandeling",
@@ -3369,6 +3374,7 @@
         "attack_vector": "Beschrijf het technische pad of de methode die een aanvaller zou gebruiken om deze dreiging te misbruiken (bijv. netwerkverzoek, phishing-e-mail, fysieke toegang).",
         "preconditions": "Noem eventuele voorwaarden die aanwezig moeten zijn voordat deze aanval kan slagen (bijv. geldige inloggegevens vereist, openbaar eindpunt blootgesteld, niet-gepatchte bibliotheek).",
         "impact_description": "Beschrijf de gevolgen als dit scenario werkelijkheid wordt: gegevensverlies, uitval van diensten, schending van regelgeving, reputatieschade, enzovoort.",
+        "impact_areas": "Selecteer elk deel van de organisatie dat schade ondervindt als dit scenario werkelijkheid wordt. Verplicht bij de behandeling Mitigeren, omdat het gekoppelde risico zijn impactgebieden hiervandaan krijgt. Houd Ctrl / Cmd ingedrukt om er meerdere te selecteren.",
         "likelihood": "Hoe waarschijnlijk is het dat deze dreiging zich voordoet? 1 = Zeldzaam, 2 = Onwaarschijnlijk, 3 = Mogelijk, 4 = Waarschijnlijk, 5 = Bijna zeker.",
         "impact_score": "Hoe ernstig zouden de gevolgen zijn als dit scenario zich voordoet? 1 = Verwaarloosbaar, 2 = Gering, 3 = Matig, 4 = Aanzienlijk, 5 = Kritiek.",
         "residual_likelihood": "Hoe waarschijnlijk is het na het treffen van maatregelen dat deze dreiging zich nog voordoet? Laat leeg als de maatregelen nog niet zijn beoordeeld.",
@@ -3408,6 +3414,7 @@
       "preconditions": "Voorwaarden",
       "impact_description": "Impactbeschrijving",
       "affected_cia": "Getroffen CIA",
+      "impact_areas": "Impactgebieden",
       "likelihood_impact": "Waarschijnlijkheid: {likelihood} × Impact: {impact}",
       "treatment": "Behandeling",
       "mitigation": "Mitigatie",
@@ -3651,15 +3658,18 @@
         "add_scores_label": "Scores toevoegen",
         "edit_scores_label": "Scores bewerken",
         "view_in_risk_workspace": "Bekijk in risicoruimte",
+        "impact_areas_required": "Selecteer minstens één impactgebied.",
         "help": {
           "likelihood": "Hoe waarschijnlijk is dit risico? Gebruik dezelfde schaal als elders in de applicatie.",
           "impact": "Hoe ernstig is de impact als dit risico zich voordoet?",
+          "impact_areas": "Selecteer elk deel van de organisatie dat schade ondervindt als dit risico zich voordoet. Bij publicatie worden deze gebieden naar het risico gekopieerd. Houd Ctrl / Cmd ingedrukt om er meerdere te selecteren.",
           "treatment": "Voorgenomen behandelstrategie voor dit risico.",
           "publication_notes": "Optionele notities bij de publicatieactie in de bronworkflow."
         },
         "blocked": {
           "missing_scores": "Kans- en impactscores zijn vereist vóór publicatie.",
           "missing_overall_score": "Totaalscore kon niet worden berekend. Sla het scoreformulier eerst op.",
+          "missing_impact_areas": "Minstens één impactgebied is vereist vóór publicatie. Selecteer dit op het scoreformulier.",
           "missing_narrative": "Een risicobeschrijving op de bevinding is vereist vóór publicatie.",
           "finding_needs_revalidation": "Deze bevinding is gemarkeerd voor hervalidatie. Beoordeel deze eerst.",
           "stage_needs_revalidation": "Fase 7 vereist hervalidatie. Eerder fase-inhoud is gewijzigd na het scoren."

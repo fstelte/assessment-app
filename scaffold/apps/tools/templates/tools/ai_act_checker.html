@@ -28,11 +28,10 @@
       --purple: #a855f7;
       --purple-light: rgba(168,85,247,0.12);
       --radius: 12px;
-      --radius-sm: 8px;
+      --ai-radius-sm: 8px;
       --shadow: 0 4px 24px rgba(0,0,0,0.4);
     }
 
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     .tool-body-wrap {
       background: var(--bg-primary);
@@ -73,7 +72,7 @@
     }
 
     /* ── Main layout ── */
-    main {
+    .tool-body-wrap main {
       max-width: 860px;
       margin: 0 auto;
       padding: 2.5rem 1.5rem 4rem;
@@ -232,7 +231,7 @@
       gap: 1rem;
       background: var(--bg-secondary);
       border: 1.5px solid var(--border);
-      border-radius: var(--radius-sm);
+      border-radius: var(--ai-radius-sm);
       padding: 1rem 1.25rem;
       cursor: pointer;
       transition: all 0.2s;
@@ -321,7 +320,7 @@
     .info-box {
       background: var(--accent-light);
       border: 1px solid rgba(99,102,241,0.3);
-      border-radius: var(--radius-sm);
+      border-radius: var(--ai-radius-sm);
       padding: 0.9rem 1.1rem;
       font-size: 0.83rem;
       color: var(--text-secondary);
@@ -343,7 +342,7 @@
       align-items: center;
       gap: 0.4rem;
       padding: 0.75rem 1.5rem;
-      border-radius: var(--radius-sm);
+      border-radius: var(--ai-radius-sm);
       font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
@@ -472,7 +471,7 @@
       .results-grid { grid-template-columns: 1fr; }
       .welcome-hero h1 { font-size: 1.5rem; }
       /* header suppressed */
-      main { padding: 1.5rem 1rem 3rem; }
+      .tool-body-wrap main { padding: 1.5rem 1rem 3rem; }
     }
 
     .result-card {
@@ -514,7 +513,7 @@
       color: var(--text-secondary);
       padding: 0.6rem 0.8rem;
       background: var(--bg-secondary);
-      border-radius: var(--radius-sm);
+      border-radius: var(--ai-radius-sm);
       border-left: 3px solid;
     }
     .obligation-list li.high { border-color: var(--warning); }
@@ -648,7 +647,7 @@
       width: 100%;
       background: var(--bg-secondary);
       border: 1.5px solid var(--border);
-      border-radius: var(--radius-sm);
+      border-radius: var(--ai-radius-sm);
       padding: 0.9rem 1.1rem;
       font-size: 1rem;
       color: var(--text-primary);

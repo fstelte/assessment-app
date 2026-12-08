@@ -1,6 +1,6 @@
 # UI Style Guide
 
-The scaffold application uses **Tailwind CSS** (standalone CLI build) with a dark-mode-first design. Bootstrap was removed entirely in release 2026.2.12. The compiled output is `scaffold/static/css/app.css`, generated from source via `poetry run tailwind`.
+The scaffold application uses **Tailwind CSS** (standalone CLI build) with a dark-mode-first design. Bootstrap was removed entirely in release 2026.2.12. The compiled output is `scaffold/static/css/app.css`, generated from `scaffold/static/css/tailwind.css` (see [Tailwind Build](#tailwind-build)).
 
 ## Theme System
 
@@ -29,15 +29,36 @@ The scaffold application uses **Tailwind CSS** (standalone CLI build) with a dar
 
 ## Tailwind Build
 
+Run these from the repository root:
+
 ```bash
-# One-shot build
-poetry run tailwind
+# One-shot build; commit the resulting app.css
+poetry run tailwind -i scaffold/static/css/tailwind.css -o scaffold/static/css/app.css --minify
 
 # Watch mode during development
-poetry run tailwind --watch
+poetry run tailwind -i scaffold/static/css/tailwind.css -o scaffold/static/css/app.css --minify --watch
 ```
 
-The `tailwind_cli.py` helper downloads the correct standalone Tailwind binary for the host platform and invokes it with `tailwind.config.cjs` and `scaffold/static/css/app.css` as the output target.
+The `tailwind_cli.py` helper downloads the standalone Tailwind binary for the host platform and passes your arguments on. It adds no paths of its own, so `-i` and `-o` are required. The version is `DEFAULT_VERSION` in that file. After changing it, rebuild `app.css`; `tests/test_tailwind_build.py` fails if the two do not match.
+
+### Configuration
+
+Tailwind 4 is configured in `scaffold/static/css/tailwind.css`. There is no separate config file.
+
+- **Theme:** colours, fonts, radius and shadow are in the `@theme` block.
+- **Scanned files:** each `@source` line names a location to search for class names: the templates, the Python files under `scaffold/apps/` and the JavaScript in `scaffold/static/js/`. Add a line if you use classes anywhere else, otherwise they are missing from `app.css`.
+- **Class names:** write them in full. Tailwind cannot find a name that is put together at runtime, such as `"bg-" + colour`.
+
+### Working with Tailwind 4
+
+- **`<style>` blocks override Tailwind classes.** This happens whenever a rule in a template sets the same property as the class. Limit such rules to a class of that page. A rule for `*` or `main` also changes the navigation and the page layout.
+- **Do not combine `hidden` with `inline-flex`, `inline-block` or `table`** on one element. The element stays visible. Put `hidden` on a wrapper, or use `flex` or `block`, which `hidden` does override.
+- **Give every border a colour**, for example `border border-[var(--color-border)]`. Without one, a border or `<hr>` takes the text colour.
+- **Opacity is part of the colour:** use `bg-black/50`, not `bg-opacity-50`.
+
+### Supported Browsers
+
+Tailwind 4 needs Chrome or Edge 111, Safari 16.4 or Firefox 128, or a later version. This also applies to anyone who opens an HTML export.
 
 ## Icons & Visuals
 

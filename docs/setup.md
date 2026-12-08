@@ -6,7 +6,7 @@ Follow these steps to provision a local development environment for the scaffold
 
 - Python 3.11.x
 - Poetry 1.6+ (`pipx install poetry` recommended)
-- Node.js is **not** required. Tailwind CSS uses a standalone CLI binary downloaded automatically by `poetry run tailwind`.
+- Node.js is **not** required. Tailwind CSS uses a standalone CLI binary downloaded automatically by `poetry run tailwind`. See the [UI style guide](ui_styleguide.md#tailwind-build) for the full build command.
 - Docker (optional) for container-based databases
 
 ## Installation

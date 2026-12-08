@@ -15,7 +15,7 @@ from wtforms import (
     TextAreaField,
 )
 
-from wtforms.validators import DataRequired, Length, NumberRange, Optional
+from wtforms.validators import DataRequired, Length, NumberRange, Optional, ValidationError
 
 from scaffold.core.i18n import lazy_gettext as _l
 
@@ -170,6 +170,13 @@ class ThreatScenarioForm(FlaskForm):
     cia_c = BooleanField("Confidentiality")
     cia_i = BooleanField("Integrity")
     cia_a = BooleanField("Availability")
+    # No Optional(): it would skip validate_impact_areas on an empty selection.
+    impact_areas = SelectMultipleField(
+        _l("threat.scenario_form.label_impact_areas"),
+        choices=[],
+        render_kw={"size": 5},
+        description=_l("threat.scenario_form.help.impact_areas"),
+    )
     likelihood = SelectField(
         "Likelihood",
         validators=[DataRequired()],
@@ -250,6 +257,11 @@ class ThreatScenarioForm(FlaskForm):
         description=_l("threat.scenario_form.help.pasta_stage"),
     )
     submit = SubmitField("Save scenario")
+
+    def validate_impact_areas(self, field: SelectMultipleField) -> None:
+        # Only Mitigate scenarios become a risk (decision 20261208-0640).
+        if self.treatment.data == TreatmentOption.MITIGATE.value and not field.data:
+            raise ValidationError(_l("threat.scenario_form.impact_areas_required"))
 
 
 class ThreatLibraryEntryForm(FlaskForm):
@@ -443,6 +455,13 @@ class PastaRiskConclusionForm(FlaskForm):
         choices=IMPACT_CHOICES,
         coerce=int,
         description=_l("threat.pasta.risk_conclusion.help.impact"),
+    )
+    impact_areas = SelectMultipleField(
+        _l("threat.scenario_form.label_impact_areas"),
+        validators=[DataRequired(message=_l("threat.pasta.risk_conclusion.impact_areas_required"))],
+        choices=[],
+        render_kw={"size": 5},
+        description=_l("threat.pasta.risk_conclusion.help.impact_areas"),
     )
     treatment = SelectField(
         "Treatment",
