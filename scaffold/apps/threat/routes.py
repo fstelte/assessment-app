@@ -25,6 +25,7 @@ from ..bia.models import Component as BiaComponent, ContextScope
 from ..csa.models import Control
 from ..csa.services import control_effect
 from ..identity.models import ROLE_ADMIN, ROLE_ASSESSMENT_MANAGER
+from ..risk.services import impact_area_choices
 from .forms import (
     ThreatLibraryEntryForm,
     ThreatMitigationActionForm,
@@ -101,6 +102,7 @@ def _configure_scenario_form(form: ThreatScenarioForm, threat_model: ThreatModel
     form.asset_id.choices = asset_choices
     form.asset_ids.choices = [(str(a.id), a.name) for a in threat_model.assets]
     form.owner_id.choices = user_choices()
+    form.impact_areas.choices = impact_area_choices()
     controls = Control.query.order_by(Control.domain).all()
     form.csa_control_ids.choices = [(str(c.id), f"{c.domain}") for c in controls]
     # Shown as a CSF badge next to each picker option.
@@ -892,6 +894,7 @@ def scenario_new(model_id: int):
             preconditions=form.preconditions.data,
             impact_description=form.impact_description.data,
             affected_cia=cia or None,
+            impact_areas=sorted(form.impact_areas.data or []),
             likelihood=int(form.likelihood.data),
             impact_score=int(form.impact_score.data),
             treatment=TreatmentOption(form.treatment.data) if form.treatment.data else None,
@@ -1018,6 +1021,7 @@ def scenario_edit(model_id: int, scenario_id: int):
         scenario.preconditions = form.preconditions.data
         scenario.impact_description = form.impact_description.data
         scenario.affected_cia = cia or None
+        scenario.impact_areas = sorted(form.impact_areas.data or [])
         scenario.likelihood = int(form.likelihood.data)
         scenario.impact_score = int(form.impact_score.data)
         scenario.treatment = TreatmentOption(form.treatment.data) if form.treatment.data else None

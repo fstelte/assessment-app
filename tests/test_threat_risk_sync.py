@@ -756,3 +756,75 @@ def test_manual_risk_edit_has_add_component_picker(app, client, login):
     assert "Add component" in html
     assert f'data-value="{component.id}"' in html
     assert "data-asset-picker" not in client.get("/risk/new").get_data(as_text=True)
+
+
+# ---------------------------------------------------------------------------
+# Impact areas come from the scenario (20261208-063256, Task 2)
+# ---------------------------------------------------------------------------
+
+
+def _risk_areas(risk_id):
+    db.session.expire_all()
+    return sorted(link.area.value for link in db.session.get(Risk, risk_id).impact_area_links)
+
+
+def test_mitigate_scenario_gives_its_impact_areas_to_the_risk(app, client, login):
+    _make_admin(login)
+    model, (front,) = _model(None, ["Frontend"])
+    db.session.commit()
+    data = {**_SCENARIO_POST, "asset_ids": [str(front.id)], "treatment": "mitigate"}
+
+    client.post(f"/threat/{model.id}/scenarios/new", data={**data, "impact_areas": ["privacy", "financial"]})
+
+    scenario = ThreatScenario.query.one()
+    assert scenario.impact_areas == ["financial", "privacy"]
+    assert _risk_areas(scenario.risk_id) == ["financial", "privacy"]
+    detail = client.get(f"/threat/{model.id}/scenarios/{scenario.id}").get_data(as_text=True)
+    assert "Impact areas" in detail and "Financial" in detail
+    edit = client.get(f"/threat/{model.id}/scenarios/{scenario.id}/edit").get_data(as_text=True)
+    assert '<option selected value="privacy">' in edit
+
+    client.post(f"/threat/{model.id}/scenarios/{scenario.id}/edit", data={**data, "impact_areas": ["regulatory"]})
+
+    assert _risk_areas(scenario.risk_id) == ["regulatory"]
+    (event,) = _sync_events(db.session.get(Risk, scenario.risk_id))
+    assert event.payload["changes"]["impact_areas"] == {"before": ["financial", "privacy"], "after": ["regulatory"]}
+
+
+@pytest.mark.parametrize(("treatment", "saved"), [("mitigate", False), ("accept", True), ("", True)])
+def test_impact_areas_are_required_only_for_mitigate(app, client, login, treatment, saved):
+    _make_admin(login)
+    model, (front,) = _model(None, ["Frontend"])
+    scenario = _scenario(model, assigned=[front])
+    db.session.commit()
+    data = {**_SCENARIO_POST, "asset_ids": [str(front.id)], "treatment": treatment}
+
+    for path in ("new", f"{scenario.id}/edit"):
+        response = client.post(f"/threat/{model.id}/scenarios/{path}", data=data)
+        assert response.status_code == (302 if saved else 200)
+        error_shown = "Select at least one impact area when the treatment is Mitigate." in response.get_data(as_text=True)
+        assert error_shown is not saved
+
+    assert ThreatScenario.query.filter_by(title="Renamed").count() == (2 if saved else 0)
+
+
+def test_opening_the_risk_keeps_the_scenario_areas(app, client, login):
+    scenario, risk = _synced_scenario()
+    scenario.impact_areas = ["operational", "privacy"]
+    sync_scenario_to_risk(scenario)
+    db.session.commit()
+
+    assert client.get(f"/risk/{risk.id}/edit").status_code == 200
+
+    assert _risk_areas(risk.id) == ["operational", "privacy"]
+
+
+def test_scenario_without_areas_clears_the_risk(app):
+    scenario, risk = _synced_scenario()
+    scenario.impact_areas = ["privacy"]
+    sync_scenario_to_risk(scenario)
+    scenario.impact_areas = None  # as left by the migration
+    sync_scenario_to_risk(scenario)
+    db.session.commit()
+
+    assert _risk_areas(risk.id) == []

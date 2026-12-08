@@ -164,6 +164,16 @@ body[data-theme="dark"] .threat-panel {
         </div>
       </div>
     {% endif %}
+    {% if scenario.impact_areas %}
+      <div class="detail-row">
+        <div class="detail-label">{{ _("threat.scenario_detail.impact_areas") }}</div>
+        <div>
+          {% for area in scenario.impact_areas %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--color-surface-hover)] text-[var(--color-muted)]">{{ _("risk.impact_area." ~ area) }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
     <div class="detail-row">
       <div class="detail-label">{{ _("threat.scenario_detail.risk_score") }}</div>
       <div class="flex items-center gap-2">

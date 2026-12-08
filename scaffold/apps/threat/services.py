@@ -320,6 +320,7 @@ def _risk_sync_snapshot(risk) -> dict:
 
     return {
         "components": sorted(component.id for component in risk.components),
+        "impact_areas": sorted(link.area.value for link in risk.impact_area_links),
         "mitigated": risk.is_mitigated,
         "residual_impact": risk.residual_impact.value if risk.residual_impact else None,
         "residual_chance": risk.residual_chance.value if risk.residual_chance else None,
@@ -376,6 +377,7 @@ def sync_scenario_to_risk(scenario: ThreatScenario) -> None:
     from ...core.audit import log_event
     from ...extensions import db
     from ..risk.models import Risk, RiskChance, RiskImpact, RiskTreatmentOption
+    from ..risk.services import set_impact_areas
 
     if scenario.status in _CLOSING_STATUSES or scenario.treatment is not TreatmentOption.MITIGATE:
         if scenario.risk_id:
@@ -414,6 +416,7 @@ def sync_scenario_to_risk(scenario: ThreatScenario) -> None:
         risk.mitigated_at = datetime.now(UTC) if is_mitigated else None
         risk.components = _components_for_scenario(scenario)
         risk.controls = list(scenario.controls)
+        set_impact_areas(risk, scenario.impact_areas or [])
         db.session.add(risk)
         db.session.flush()
         scenario.risk_id = risk.id
@@ -440,6 +443,8 @@ def sync_scenario_to_risk(scenario: ThreatScenario) -> None:
             risk.components = _components_for_scenario(scenario)
             # Keep controls in sync with the linked threat scenario.
             risk.controls = list(scenario.controls)
+            # The scenario owns the impact areas; none there means none here (decision 20261208-0635).
+            set_impact_areas(risk, scenario.impact_areas or [])
             approval_reset = decided_fingerprint is not None and decided_fingerprint != risk.approval_fingerprint()
             _log_risk_sync(risk, scenario, before, approval_reset)
 
