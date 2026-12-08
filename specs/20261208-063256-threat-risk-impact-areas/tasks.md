@@ -161,7 +161,7 @@ Estimates include tests. Each task contains the tests for its own code.
 
 ## Progress
 
-- [ ] Task 1: Columns, migration and audit
+- [x] Task 1: Columns, migration and audit
 - [ ] Task 2: Scenario field and sync
 - [ ] Task 3: PASTA field and publishing
 - [ ] Task 4: Read-only on the risk edit page

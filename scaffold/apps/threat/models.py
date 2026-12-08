@@ -337,6 +337,8 @@ class ThreatScenario(TimestampMixin, db.Model):
     preconditions = db.Column(db.Text)
     impact_description = db.Column(db.Text)
     affected_cia = db.Column(db.String(3))
+    # RiskImpactArea values, copied to the linked risk (decision 20261208-0641); NULL means none.
+    impact_areas = db.Column(db.JSON, nullable=True, default=list)
     likelihood = db.Column(db.Integer, nullable=False, default=1)
     impact_score = db.Column(db.Integer, nullable=False, default=1)
     risk_score = db.Column(db.Integer, nullable=False, default=1)
@@ -750,6 +752,8 @@ class PastaRiskConclusion(TimestampMixin, db.Model):
     likelihood_score = db.Column(db.Integer, nullable=True)
     impact_score = db.Column(db.Integer, nullable=True)
     overall_score = db.Column(db.Integer, nullable=True)
+    # RiskImpactArea values, copied to the risk on publish (decision 20261208-0641); NULL means none.
+    impact_areas = db.Column(db.JSON, nullable=True, default=list)
     treatment = db.Column(db.String(20), nullable=True, default="mitigate")
     publication_state = db.Column(
         _enum_column(PastaPublicationState, name="pasta_publication_state_enum"),
