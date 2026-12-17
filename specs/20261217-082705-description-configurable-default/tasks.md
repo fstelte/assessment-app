@@ -167,4 +167,4 @@ Estimates include tests. Each task contains the tests for its own code.
 - [x] Task 2: Table and default values
 - [x] Task 3: Dropdowns on the availability forms
 - [x] Task 4: Admin page for the lists
-- [ ] Task 5: Full check, documentation and version
+- [x] Task 5: Full check, documentation and version

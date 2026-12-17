@@ -134,6 +134,26 @@ def test_delete_asks_for_confirmation_and_keeps_stored_values(admin):
     assert len(_audit_details("bia_recovery_option_deleted")) == 1
 
 
+def test_list_changes_reach_both_availability_pages(admin):
+    component = Component(name="Portal", context_scope=ContextScope(name="BIA", author=User.query.one()))
+    db.session.add(component)
+    db.session.commit()
+    component_id = component.id
+    pages = (f"/bia/component/{component_id}/availability", f"/bia/item/{component.context_scope_id}/availability")
+    _post(admin, URL, kind="duration", label="3 Hours")
+
+    for page in pages:
+        assert '<option value="3 Hours">3 Hours</option>' in admin.get(page).get_data(as_text=True)
+    _post(admin, pages[0], mtd="3 Hours", rto="", rpo="", masl="")
+    _post(admin, f"{URL}/{RecoveryOption.query.one().id}/delete")
+
+    for page in pages:
+        body = admin.get(page).get_data(as_text=True)
+        assert "Current value: 3 Hours." in body and '<option value="3 Hours">' not in body
+    db.session.expire_all()
+    assert AvailabilityRequirements.query.one().mtd == "3 Hours"
+
+
 def test_admin_hub_links_to_the_page(admin):
     assert f'href="{URL}"' in admin.get("/admin/users").get_data(as_text=True)
 
