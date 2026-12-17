@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "bia/_recovery_field.html" import recovery_field %}
 {% from "bia/_recovery_marker.html" import recovery_marker %}
 {% block title %}{{ _('bia.manage_availability.title') }} | {{ item.name }}{% endblock %}
 {% block content %}
@@ -33,38 +34,10 @@
               <div class="text-xs mt-1 text-red-500">{{ form.component_id.errors | join(', ') }}</div>
             {% endif %}
           </div>
-          <div>
-            {{ form.mtd.label(class="block text-sm font-medium mb-1.5 text-[var(--color-text)]") }}
-            {{ form.mtd(class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", placeholder="e.g. 24 hours") }}
-            {% if form.mtd.errors %}
-              <div class="text-xs mt-1 text-red-500">{{ form.mtd.errors | join(', ') }}</div>
-            {% endif %}
-          </div>
-          <div>
-            {{ form.rto.label(class="block text-sm font-medium mb-1.5 text-[var(--color-text)]") }}
-            {{ form.rto(class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", placeholder="e.g. 8 hours") }}
-            {% if goal_notes.rto %}<div class="text-xs text-[var(--color-muted)] mt-1">{{ goal_notes.rto }}</div>{% endif %}
-            {% if selected_component.rto_source == 'manual' %}<div class="text-xs mt-1 text-amber-600 dark:text-amber-400">{{ _('bia.availability.manual_override') }}</div>{% endif %}
-            {% if form.rto.errors %}
-              <div class="text-xs mt-1 text-red-500">{{ form.rto.errors | join(', ') }}</div>
-            {% endif %}
-          </div>
-          <div>
-            {{ form.rpo.label(class="block text-sm font-medium mb-1.5 text-[var(--color-text)]") }}
-            {{ form.rpo(class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", placeholder="e.g. 30 minutes") }}
-            {% if goal_notes.rpo %}<div class="text-xs text-[var(--color-muted)] mt-1">{{ goal_notes.rpo }}</div>{% endif %}
-            {% if selected_component.rpo_source == 'manual' %}<div class="text-xs mt-1 text-amber-600 dark:text-amber-400">{{ _('bia.availability.manual_override') }}</div>{% endif %}
-            {% if form.rpo.errors %}
-              <div class="text-xs mt-1 text-red-500">{{ form.rpo.errors | join(', ') }}</div>
-            {% endif %}
-          </div>
-          <div>
-            {{ form.masl.label(class="block text-sm font-medium mb-1.5 text-[var(--color-text)]") }}
-            {{ form.masl(class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", placeholder="e.g. 99%") }}
-            {% if form.masl.errors %}
-              <div class="text-xs mt-1 text-red-500">{{ form.masl.errors | join(', ') }}</div>
-            {% endif %}
-          </div>
+          {{ recovery_field(form.mtd, current=current_values.mtd) }}
+          {{ recovery_field(form.rto, current=current_values.rto, note=goal_notes.rto, manual=selected_component.rto_source == 'manual') }}
+          {{ recovery_field(form.rpo, current=current_values.rpo, note=goal_notes.rpo, manual=selected_component.rpo_source == 'manual') }}
+          {{ recovery_field(form.masl, current=current_values.masl) }}
           <div class="flex justify-end gap-3 pt-2 mt-2 border-t border-[var(--color-border)]">
             <a href="{{ url_for('bia.view_item', item_id=item.id) }}" class="inline-flex items-center justify-center font-medium rounded-md px-4 py-2 text-sm transition-colors border border-transparent border-[var(--color-border)] text-[var(--color-muted)] hover:bg-slate-500/10">{{ _('bia.actions.cancel') }}</a>
             {{ form.submit(class="inline-flex items-center justify-center font-medium rounded-md px-4 py-2 text-sm transition-colors border border-transparent bg-primary-600 text-white hover:bg-primary-700 shadow-sm cursor-pointer") }}

@@ -351,13 +351,30 @@ class ConsequenceForm(FlaskForm):
     submit = SubmitField("Save consequence")
 
 
+# Submitted while a stored value that is not in the list still has to be replaced.
+CHOOSE_VALUE = "__choose__"
+
+
+class RecoveryOptionField(SelectField):
+    """A choice from the admin-managed recovery options; the route sets the choices."""
+
+    def pre_validate(self, form):
+        if self.data == CHOOSE_VALUE:
+            raise ValidationError(_("bia.availability.errors.choose"))
+        if self.data not in {value for value, _label in self.choices}:
+            # Select the placeholder, or the browser would show the first choice as the user's.
+            self.choices = [(CHOOSE_VALUE, _("bia.availability.choose")), *self.choices]
+            self.data = CHOOSE_VALUE
+            raise ValidationError(_("bia.availability.errors.unavailable"))
+
+
 class AvailabilityForm(FlaskForm):
     """Capture availability requirement targets for a component."""
 
-    mtd = StringField(_l("bia.manage_availability.form.mtd"), validators=[Optional(), Length(max=255)])
-    rto = StringField(_l("bia.manage_availability.form.rto"), validators=[Optional(), Length(max=255)])
-    rpo = StringField(_l("bia.manage_availability.form.rpo"), validators=[Optional(), Length(max=255)])
-    masl = StringField(_l("bia.manage_availability.form.masl"), validators=[Optional(), Length(max=255)])
+    mtd = RecoveryOptionField(_l("bia.manage_availability.form.mtd"))
+    rto = RecoveryOptionField(_l("bia.manage_availability.form.rto"))
+    rpo = RecoveryOptionField(_l("bia.manage_availability.form.rpo"))
+    masl = RecoveryOptionField(_l("bia.manage_availability.form.masl"))
     submit = SubmitField(_l("bia.manage_availability.form.submit"))
 
 

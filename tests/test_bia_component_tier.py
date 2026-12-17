@@ -15,6 +15,7 @@ from scaffold.apps.bia.models import (
     Component,
     ComponentEnvironment,
     ContextScope,
+    RecoveryOption,
     format_duration_seconds,
     parse_duration_seconds,
     recovery_option_key,
@@ -263,19 +264,29 @@ def test_get_component_json_reports_effective_tier(app, client, logged_in):
     assert b["tier"].startswith("TIER 1") and b["tier_inherited"] is False
 
 
-# --- Task 3: tier goals in the availability form ----------------------------------
+# --- Availability form: dropdowns with the admin-managed options -------------------
+
+AVAILABILITY_POST = {"mtd": "1 week", "rto": "8 Hours", "rpo": "1 Hour", "masl": "99,5%"}
+PAGES = ("/bia/component/{component}/availability", "/bia/item/{context}/availability?component_id={component}")
 
 
-def _availability_component(tier, rto="old rto", rpo="old rpo"):
+def _add_options():
+    for label in ("1 Hour", "4 Hours", "8 Hours", "5 working days", "1 week"):
+        db.session.add(RecoveryOption(kind="duration", label=label))
+    for label in ("99,9%", "99,5%"):
+        db.session.add(RecoveryOption(kind="service_level", label=label))
+    db.session.commit()
+
+
+def _availability_component(tier=None, options=True, **stored):
+    if options:
+        _add_options()
     context = _owned_context(tier=tier)
     component = Component(name="Portal", context_scope=context)
-    component.availability_requirement = AvailabilityRequirements(mtd="old mtd", rto=rto, rpo=rpo, masl="old masl")
+    component.availability_requirement = AvailabilityRequirements(**stored)
     db.session.add(component)
     db.session.commit()
     return component.id
-
-
-AVAILABILITY_POST = {"mtd": "new mtd", "rto": "new rto", "rpo": "new rpo", "masl": "new masl"}
 
 
 def _stored(component_id):
@@ -283,89 +294,125 @@ def _stored(component_id):
     return AvailabilityRequirements.query.filter_by(component_id=component_id).one()
 
 
-def test_availability_page_prefills_tier_goal_with_hint(app, client, logged_in):
-    component_id = _availability_component(_tier(1, rto=14400, rpo=1800), rto=None, rpo=None)
+def _url(page, component_id):
+    return page.format(component=component_id, context=db.session.get(Component, component_id).context_scope_id)
 
-    body = _request(client, "get", f"/bia/component/{component_id}/availability").data.decode()
 
-    assert 'name="rto"' in body and 'value="4 h"' in body and 'value="30 min"' in body
+def _save(client, component_id, page=PAGES[0], **changes):
+    data = {**AVAILABILITY_POST, "component_id": component_id, **changes}
+    return _request(client, "post", _url(page, component_id), data=data)
+
+
+def _selected(body, field):
+    """The value and label of the selected option."""
+    select = re.search(rf'<select[^>]* name="{field}".*?</select>', body, re.S).group(0)
+    return re.search(r'<option selected value="([^"]*)">([^<]*)</option>', select).groups()
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_availability_pages_select_the_tier_and_equivalent_values(app, client, logged_in, page):
+    component_id = _availability_component(_tier(1, rto=14400), rpo="60 min", masl="99.5%")
+
+    body = _request(client, "get", _url(page, component_id)).data.decode()
+
+    assert _selected(body, "mtd") == ("", "Not set")
+    assert _selected(body, "rto") == ("", "Follow tier (4 h)")
+    assert _selected(body, "rpo") == ("1 Hour", "1 Hour")
+    assert _selected(body, "masl") == ("99,5%", "99,5%")
     assert "From TIER 1" in body and ": 4 h (inherited from BIA)" in body
+    assert "Current value" not in body and "Choose a value" not in body
     assert "Manually configured" not in body
 
 
-def test_item_availability_page_prefills_tier_goal(app, client, logged_in):
-    component_id = _availability_component(_tier(1, rto=14400), rto=None)
-    context_id = db.session.get(Component, component_id).context_scope_id
+@pytest.mark.parametrize("page", PAGES)
+def test_unmatched_stored_value_must_be_replaced(app, client, logged_in, page):
+    component_id = _availability_component(mtd="24 hours or so")
 
-    body = _request(client, "get", f"/bia/item/{context_id}/availability?component_id={component_id}").data.decode()
+    body = _request(client, "get", _url(page, component_id)).data.decode()
+    assert _selected(body, "mtd") == ("__choose__", "Choose a value")
+    assert "Current value: 24 hours or so." in body
+    assert 'aria-describedby="mtd-current"' in body
 
-    assert 'value="4 h"' in body and 'value="old rpo"' in body
+    response = _save(client, component_id, page, mtd="__choose__")
+    body = response.data.decode()
+    assert response.status_code == 200
+    assert "Choose a value from the list." in body and "Current value: 24 hours or so." in body
+    assert 'aria-describedby="mtd-current mtd-error"' in body and 'aria-invalid="true"' in body
+    assert _selected(body, "rto") == ("8 Hours", "8 Hours")  # the other choices are kept
+    assert (_stored(component_id).mtd, _stored(component_id).rto) == ("24 hours or so", None)
 
-
-def test_saving_unchanged_or_equal_goal_stores_empty(app, client, logged_in):
-    component_id = _availability_component(_tier(1, rto=14400, rpo=1800), rto=None, rpo=None)
-    url = f"/bia/component/{component_id}/availability"
-
-    data = {**AVAILABILITY_POST, "rto": "4 h", "rpo": "0,5 uur"}
-    assert _request(client, "post", url, data=data).status_code == 302
+    assert _save(client, component_id, page).status_code == 302
     stored = _stored(component_id)
-    assert (stored.rto, stored.rpo) == ("", "")
-    assert (stored.mtd, stored.masl) == ("new mtd", "new masl")
-    assert db.session.get(Component, component_id).rto_source == "tier"
+    assert {name: getattr(stored, name) for name in AVAILABILITY_POST} == AVAILABILITY_POST
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_value_deleted_while_the_form_was_open_is_rejected(app, client, logged_in, page):
+    component_id = _availability_component()
+
+    response = _save(client, component_id, page, rto="2 Hours")
+
+    body = response.data.decode()
+    assert response.status_code == 200
+    assert "This value is not in the list, or no longer is." in body
+    assert _selected(body, "rto") == ("__choose__", "Choose a value")  # not silently "Not set"
+    assert _selected(body, "mtd") == ("1 week", "1 week")
+    assert _stored(component_id).mtd is None
+
+
+def test_empty_list_offers_only_the_empty_choice(app, client, logged_in):
+    component_id = _availability_component(_tier(1, rto=14400), options=False)
+
+    body = _request(client, "get", _url(PAGES[0], component_id)).data.decode()
+
+    assert re.findall(r"<option[^>]*>([^<]*)<", body) == ["Not set", "Follow tier (4 h)", "Not set", "Not set"]
+
+
+def test_following_the_tier_or_choosing_its_goal_stores_empty(app, client, logged_in):
+    component_id = _availability_component(_tier(1, rto=14400, rpo=3600), rto="2 h")
+
+    assert _save(client, component_id, rto="", rpo="1 Hour").status_code == 302
+
+    stored = _stored(component_id)
+    assert (stored.rto, stored.rpo, stored.mtd, stored.masl) == ("", "", "1 week", "99,5%")
+    component = db.session.get(Component, component_id)
+    assert (component.rto_source, component.effective_rto) == ("tier", "4 h")
 
 
 def test_deviating_value_is_stored_and_shown_as_manual(app, client, logged_in):
-    component_id = _availability_component(_tier(1, rto=14400), rpo=None)
-    url = f"/bia/component/{component_id}/availability"
+    component_id = _availability_component(_tier(1, rto=14400))
 
-    _request(client, "post", url, data={**AVAILABILITY_POST, "rto": "2 h", "rpo": ""})
-    stored = _stored(component_id)
-    assert (stored.rto, stored.rpo) == ("2 h", "")
+    _save(client, component_id, rto="8 Hours")
 
-    body = _request(client, "get", url).data.decode()
-    assert 'value="2 h"' in body
+    assert _stored(component_id).rto == "8 Hours"
+    body = _request(client, "get", _url(PAGES[0], component_id)).data.decode()
+    assert _selected(body, "rto") == ("8 Hours", "8 Hours")
     assert body.count("Manually configured; differs from the tier goal") == 1
 
 
 def test_working_days_equal_to_the_goal_stay_stored(app, client, logged_in):
-    component_id = _availability_component(_tier(1, rto=432000), rto=None)
-    data = {**AVAILABILITY_POST, "rto": "5 working days"}
+    component_id = _availability_component(_tier(1, rto=432000))
 
-    _request(client, "post", f"/bia/component/{component_id}/availability", data=data)
+    _save(client, component_id, rto="5 working days")
 
     assert _stored(component_id).rto == "5 working days"
 
 
-def test_clearing_a_manual_value_reverts_to_the_tier(app, client, logged_in):
-    component_id = _availability_component(_tier(1, rto=14400), rto="2 h")
+def test_update_availability_json_follows_the_same_rules(app, client, logged_in):
+    component_id = _availability_component(_tier(1, rto=3600), masl="old masl")
+    url = f"/bia/update_availability/{component_id}"
 
-    _request(client, "post", f"/bia/component/{component_id}/availability", data={**AVAILABILITY_POST, "rto": ""})
+    free_text = _request(client, "post", url, data={**AVAILABILITY_POST, "rto": "60 min"})
+    partial = _request(client, "post", url, data={"rto": "1 Hour"})
 
-    assert _stored(component_id).rto == ""
-    assert db.session.get(Component, component_id).effective_rto == "4 h"
+    assert free_text.status_code == 400 and list(free_text.get_json()["errors"]) == ["rto"]
+    assert partial.status_code == 400 and sorted(partial.get_json()["errors"]) == ["masl", "mtd", "rpo"]
+    assert _stored(component_id).masl == "old masl"
 
-
-def test_availability_without_goal_saves_free_text(app, client, logged_in):
-    component_id = _availability_component(_tier(1))
-    url = f"/bia/component/{component_id}/availability"
-
-    body = _request(client, "get", url).data.decode()
-    assert 'name="rto"' in body and 'name="rpo"' in body
-
-    assert _request(client, "post", url, data=AVAILABILITY_POST).status_code == 302
-    stored = _stored(component_id)
-    assert (stored.rto, stored.rpo) == ("new rto", "new rpo")
-
-
-def test_update_availability_json_applies_the_same_save_rule(app, client, logged_in):
-    component_id = _availability_component(_tier(1, rto=3600))
-
-    data = {**AVAILABILITY_POST, "rto": "60 min"}
-    response = _request(client, "post", f"/bia/update_availability/{component_id}", data=data)
-
+    response = _request(client, "post", url, data={**AVAILABILITY_POST, "rto": "1 Hour"})
     assert response.get_json() == {"success": True}
     stored = _stored(component_id)
-    assert (stored.rto, stored.rpo) == ("", "new rpo")
+    assert (stored.rto, stored.rpo) == ("", "1 Hour")
 
 
 # --- Task 4: effective values in views, exports and summary aggregation -----------

@@ -434,6 +434,13 @@
     "availability": {
       "tier_goal": "Van {tier}: {value}",
       "manual_override": "Handmatig ingesteld; wijkt af van het tierdoel",
+      "current_value": "Huidige waarde: {value}. Deze waarde staat niet in de lijst; kies een nieuwe.",
+      "choose": "Kies een waarde",
+      "follow_tier": "Tier volgen ({value})",
+      "errors": {
+        "choose": "Kies een waarde uit de lijst.",
+        "unavailable": "Deze waarde staat niet of niet meer in de lijst. Kies een andere waarde."
+      },
       "manual_marker": "handmatig · tier {value}"
     },
     "duration": {
@@ -692,12 +699,6 @@
       "back": "Terug naar componenten",
       "no_context": "Geen context",
       "badge": "Beschikbaarheidsdoelstellingen",
-      "placeholders": {
-        "mtd": "bijv. 1 week",
-        "rto": "bijv. 4 uur",
-        "rpo": "bijv. 1 uur",
-        "masl": "bijv. 99,5%"
-      },
       "help": {
         "mtd": "De maximale tijd dat dit component niet beschikbaar mag zijn voordat dit onaanvaardbare gevolgen heeft.",
         "rto": "De doeltijd om dit component te herstellen na een verstoring.",

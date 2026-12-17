@@ -44,3 +44,12 @@ def test_home_exports_translation_keys_match_across_locales():
 
     assert len(en_keys) == 14
     assert en_keys == nl_keys
+
+
+def test_bia_availability_translation_keys_match_across_locales():
+    root = Path(__file__).resolve().parents[1] / "scaffold" / "translations"
+    en = json.loads((root / "en.json").read_text(encoding="utf-8"))
+    nl = json.loads((root / "nl.json").read_text(encoding="utf-8"))
+
+    for section in ("availability", "manage_availability", "manage_component_availability"):
+        assert _flatten_keys(en["bia"][section]) == _flatten_keys(nl["bia"][section])
