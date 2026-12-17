@@ -48,8 +48,10 @@ from .models import (
     AIIdentificatie,
     AvailabilityRequirements,
     BiaTier,
+    equals_tier_goal,
     format_duration_seconds,
     parse_duration_seconds,
+    recovery_option_key,
     Component,
     ComponentEnvironment,
     Consequences,
@@ -372,7 +374,7 @@ def _apply_availability(requirement: AvailabilityRequirements, form: Availabilit
     for field in ("rto", "rpo"):
         value = (getattr(form, field).data or "").strip()
         goal = getattr(component.effective_tier, f"{field}_goal_seconds", None)
-        if goal is not None and parse_duration_seconds(value) == goal:
+        if equals_tier_goal(value, goal):
             value = ""
         setattr(requirement, field, value)
 
@@ -1997,7 +1999,12 @@ def export_availability_requirements():
             if aggr["masl"][0] != float('inf'):
                 final_aggr["masl"] = aggr["masl"][1]
             else:
-                 final_aggr["masl"] = "; ".join(sorted(unique_masl)) if unique_masl else None
+                # Equal values in a different notation ("99.9%" and "99,9%") are shown once.
+                masl_by_key = {}
+                for value in sorted(unique_masl):
+                    key = recovery_option_key("service_level", value)
+                    masl_by_key.setdefault(value if key is None else key, value)
+                final_aggr["masl"] = "; ".join(masl_by_key.values()) or None
 
             summaries.append(
                 {

@@ -17,6 +17,7 @@ from scaffold.apps.bia.models import (
     ContextScope,
     format_duration_seconds,
     parse_duration_seconds,
+    recovery_option_key,
 )
 from scaffold.core.i18n import set_locale
 from scaffold.apps.bia.utils import export_to_csv, export_to_sql, import_from_csv, import_from_sql
@@ -89,6 +90,12 @@ def test_effective_tier_prefers_own_then_bia_then_none(app):
         ("0", 0),
         ("none", 0),
         ("-", 0),
+        ("1 working day", 86400),
+        ("5 Working Days", 432000),
+        ("2 business days", 172800),
+        ("1 workday", 86400),
+        ("1 werkdag", 86400),
+        ("2 werkdagen", 172800),
         ("60", None),
         ("next business day", None),
         ("", None),
@@ -97,6 +104,32 @@ def test_effective_tier_prefers_own_then_bia_then_none(app):
 )
 def test_parse_duration_seconds(text, expected):
     assert parse_duration_seconds(text) == expected
+
+
+@pytest.mark.parametrize("text", ["4 h", "240 min", "4 Hours", "4 uur", " 4,0 u "])
+def test_recovery_option_key_matches_equal_durations(text):
+    assert recovery_option_key("duration", text) == (14400, False)
+
+
+def test_recovery_option_key_keeps_working_days_apart():
+    assert recovery_option_key("duration", "5 days") == (432000, False)
+    assert recovery_option_key("duration", "5 working days") == (432000, True)
+    assert recovery_option_key("duration", "5 werkdagen") == (432000, True)
+
+
+@pytest.mark.parametrize(
+    "text", [None, "", "-", "none", "0", "immediate", "4 hours during office hours", "2 shifts", "as soon as possible"]
+)
+def test_recovery_option_key_rejects_incomplete_durations(text):
+    assert recovery_option_key("duration", text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("99.5%", 99.5), ("99,5", 99.5), ("100 %", 100), ("101%", None), ("Minimal core services", None), ("", None)],
+)
+def test_recovery_option_key_for_service_levels(text, expected):
+    assert recovery_option_key("service_level", text) == expected
 
 
 def test_effective_recovery_prefers_stored_text_over_tier_goal(app):
@@ -114,6 +147,9 @@ def test_recovery_source_covers_every_branch(app):
         assert _component(context_tier=tier, rto="240 min").rto_source == "tier"  # stored equals goal
         assert _component(context_tier=tier, rto="2 h").rto_source == "manual"  # stored differs
         assert _component(context_tier=tier, rto="next business day").rto_source == "manual"  # unparseable
+        day_tier = _tier(2, rto=432000)
+        assert _component(context_tier=day_tier, rto="5 days").rto_source == "tier"
+        assert _component(context_tier=day_tier, rto="5 working days").rto_source == "manual"
         assert _component(rto="2 h").rto_source == "free_text"  # no goal
         assert _component().rto_source is None  # neither
         assert _component(context_tier=tier, rpo="immediate").rpo_source == "tier"  # 0 s goal
@@ -291,6 +327,15 @@ def test_deviating_value_is_stored_and_shown_as_manual(app, client, logged_in):
     assert body.count("Manually configured; differs from the tier goal") == 1
 
 
+def test_working_days_equal_to_the_goal_stay_stored(app, client, logged_in):
+    component_id = _availability_component(_tier(1, rto=432000), rto=None)
+    data = {**AVAILABILITY_POST, "rto": "5 working days"}
+
+    _request(client, "post", f"/bia/component/{component_id}/availability", data=data)
+
+    assert _stored(component_id).rto == "5 working days"
+
+
 def test_clearing_a_manual_value_reverts_to_the_tier(app, client, logged_in):
     component_id = _availability_component(_tier(1, rto=14400), rto="2 h")
 
@@ -363,6 +408,20 @@ def test_summary_export_takes_lowest_effective_value(app, client, logged_in, tmp
     body = _request(client, "get", "/bia/export_availability_requirements?type=summary").data.decode()
 
     assert "30 minutes" in body and "10 min" not in body and ">1 h<" not in body
+
+
+def test_summary_export_shows_equal_masl_values_once(app, client, logged_in, tmp_path, monkeypatch):
+    monkeypatch.setattr("scaffold.apps.bia.routes.ensure_export_folder", lambda: tmp_path)
+    context = ContextScope(name="Levels", author=User.find_by_email("user@example.com"))
+    for name, masl in (("A", "99.9%"), ("B", "99,9%"), ("C", "95%"), ("D", "Core services")):
+        component = Component(name=name, context_scope=context)
+        component.availability_requirement = AvailabilityRequirements(masl=masl)
+    db.session.add(context)
+    db.session.commit()
+
+    body = _request(client, "get", "/bia/export_availability_requirements?type=summary").data.decode()
+
+    assert "95%; 99,9%; Core services" in body
 
 
 def _availability_csv(context):
