@@ -10,6 +10,7 @@ Unified scaffold that layers the existing `bia_app` and `csa_app` domains into a
 - Bootstrap dark-mode layout, navigation partials, and reusable components.
 - Accessible, CSS-only form tooltips via a shared macro and `tooltip-wrapper` utility classes.
 - BIA component workflows capture environment-specific authentication methods, surface them in the UI, and provide exportable CSV/SQL payloads for audit teams.
+- BIA recovery values (MTD, RTO, RPO and MASL) are chosen from lists that admins manage at `/admin/bia/recovery-options`.
 - Control Self Assessment (CSA) with two methods: the standard green/amber/red questionnaire, or a yes/no conclusion on Design, Existence and Operating Effectiveness.
 - Risk assessment workspace with dashboard cards, CSA-linked mitigation plans, and configurable severity thresholds.
 - CMMI Maturity Assessment module for scoring controls against standard maturity levels (Initial to Optimizing) with evidence tracking.

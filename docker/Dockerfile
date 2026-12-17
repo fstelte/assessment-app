@@ -6,6 +6,9 @@ ENV PYTHONUNBUFFERED=1 \
     POETRY_VERSION=2.2.1 \
     POETRY_INSTALLER_NO_BINARY=lxml
 
+# Use HTTPS for the Debian sources: some networks block port 80 for containers.
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|' /etc/apt/sources.list.d/debian.sources
+
 # Changing this value (CI passes the run id) invalidates the cached apt layer so
 # every build picks up the latest Debian security updates.
 ARG APT_CACHE_BUST=0
@@ -22,8 +25,10 @@ RUN apt-get update \
     && poetry config virtualenvs.create false
 WORKDIR /app
 
-COPY pyproject.toml poetry.lock README.md /app/
-RUN poetry install --only main --no-interaction --no-ansi --no-root --no-cache \
+COPY pyproject.toml poetry.lock /app/
+# The cache mount keeps downloaded packages between builds, outside the image.
+RUN --mount=type=cache,target=/root/.cache/pypoetry \
+    poetry install --only main --no-interaction --no-ansi --no-root \
     && playwright install --with-deps chromium \
     && apt-get purge -y libncursesw6 \
     && apt-get autoremove -y \

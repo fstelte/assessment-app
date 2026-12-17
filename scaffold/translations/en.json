@@ -191,6 +191,13 @@
     "availability": {
       "tier_goal": "From {tier}: {value}",
       "manual_override": "Manually configured; differs from the tier goal",
+      "current_value": "Current value: {value}. This value is not in the list; choose a new one.",
+      "choose": "Choose a value",
+      "follow_tier": "Follow tier ({value})",
+      "errors": {
+        "choose": "Choose a value from the list.",
+        "unavailable": "This value is not in the list, or no longer is. Choose another value."
+      },
       "manual_marker": "manual · tier {value}"
     },
     "duration": {
@@ -640,12 +647,6 @@
       "back": "Back to Components",
       "no_context": "No context",
       "badge": "Availability Targets",
-      "placeholders": {
-        "mtd": "e.g. 1 week",
-        "rto": "e.g. 4 hours",
-        "rpo": "e.g. 1 hour",
-        "masl": "e.g. 99.5%"
-      },
       "help": {
         "mtd": "The maximum time this component can be unavailable before causing unacceptable impact.",
         "rto": "The target time to restore this component after a disruption.",
@@ -1353,6 +1354,45 @@
         "deleted": "Label '{name}' deleted."
       }
     },
+    "bia_recovery_options": {
+      "page": {
+        "title": "MTD, RTO, RPO and MASL values",
+        "subtitle": "Maintain the values that can be chosen in a BIA. Changes here do not change values already stored in BIAs. A stored value that is no longer in the list must be replaced the next time its availability requirements are saved.",
+        "back": "← Back to administration"
+      },
+      "kind": {
+        "duration": {
+          "heading": "Durations (MTD, RTO and RPO)",
+          "help": "A number and a unit, for example 4 Hours, 2 working days or 1 week. A working day counts as 24 hours in comparisons."
+        },
+        "service_level": {
+          "heading": "Service levels (MASL)",
+          "help": "A percentage from 0 to 100, for example 99,5%."
+        }
+      },
+      "form": {
+        "label": "Value",
+        "add": "Add",
+        "save": "Save"
+      },
+      "actions": {
+        "heading": "Actions",
+        "rename": "Rename",
+        "delete": "Delete",
+        "delete_confirm": "Delete \"{label}\"? BIAs that use this value keep it until their availability requirements are saved again."
+      },
+      "empty": "No values yet. Users can only leave these fields empty.",
+      "errors": {
+        "unreadable_duration": "\"{label}\" cannot be used. Enter a number and a unit, for example 4 Hours.",
+        "unreadable_service_level": "\"{label}\" cannot be used. Enter a percentage from 0 to 100.",
+        "duplicate": "\"{label}\" means the same as \"{existing}\", which is already in the list."
+      },
+      "flash": {
+        "created": "\"{label}\" added.",
+        "updated": "\"{label}\" saved.",
+        "deleted": "\"{label}\" deleted."
+      }
+    },
     "bia_tiers": {
       "title": "BIA Tier Management",
       "heading": "BIA Tier Management",
@@ -1597,6 +1637,7 @@
           "back_to_users": "Back to users"
         }
       },
+      "link_recovery_options": "MTD, RTO, RPO and MASL values",
       "link_ssp_options": "SSP lists"
     },
     "backup": {

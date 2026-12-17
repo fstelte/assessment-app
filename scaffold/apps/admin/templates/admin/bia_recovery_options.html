@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('admin.bia_recovery_options.page.title') }}{% endblock %}
+
+{% block content %}
+{% set input_class = "w-full rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50" %}
+<div class="mb-4">
+  <a href="{{ url_for('admin.list_users') }}" class="text-xs text-[var(--color-muted)] hover:underline">{{ _('admin.bia_recovery_options.page.back') }}</a>
+  <h1 class="text-2xl font-bold mt-1 mb-1">{{ _('admin.bia_recovery_options.page.title') }}</h1>
+  <p class="text-[var(--color-muted)] mb-0">{{ _('admin.bia_recovery_options.page.subtitle') }}</p>
+</div>
+
+{% for section in sections %}
+{% set kind = section.kind %}
+<section class="bg-[var(--color-card)] rounded-lg shadow-sm border border-[var(--color-border)] p-5 mb-6" aria-labelledby="recovery-options-{{ kind }}">
+  <h2 id="recovery-options-{{ kind }}" class="text-lg font-semibold mb-1">{{ _('admin.bia_recovery_options.kind.' ~ kind ~ '.heading') }}</h2>
+  <p class="text-[var(--color-muted)] text-sm mb-4">{{ _('admin.bia_recovery_options.kind.' ~ kind ~ '.help') }}</p>
+
+  {% set create_form = section.create_form %}
+  <form method="post" action="{{ url_for('admin.bia_recovery_options') }}" class="flex flex-wrap gap-3 items-end mb-5">
+    {{ create_form.hidden_tag() }}
+    <div class="flex-1 min-w-[16rem]">
+      <label for="new-{{ kind }}" class="block text-sm font-medium text-[var(--color-text)] mb-1">{{ create_form.label.label.text }}</label>
+      {{ create_form.label(id="new-" ~ kind, class=input_class, required=True, maxlength=255) }}
+    </div>
+    {{ create_form.submit(class="inline-flex items-center justify-center font-medium rounded-md px-4 py-2 text-sm transition-colors bg-primary-600 text-white hover:bg-primary-700 cursor-pointer") }}
+  </form>
+
+  {% if section.rows %}
+  <div class="overflow-x-auto w-full rounded-md border border-[var(--color-border)]">
+    <table class="w-full text-sm text-left border-collapse">
+      <thead class="bg-[var(--color-surface)] border-b border-[var(--color-border)]">
+        <tr>
+          <th scope="col" class="px-4 py-2 font-semibold">{{ _('admin.bia_recovery_options.form.label') }}</th>
+          <th scope="col" class="px-4 py-2 font-semibold text-right">{{ _('admin.bia_recovery_options.actions.heading') }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-[var(--color-border)]">
+        {% for option, edit_form in section.rows %}
+        <tr class="align-top">
+          <td class="px-4 py-2 font-medium">{{ option.label }}</td>
+          <td class="px-4 py-2">
+            <div class="flex flex-wrap justify-end gap-3">
+              <details class="w-full sm:w-auto">
+                <summary class="cursor-pointer text-xs text-primary-500 hover:underline text-right">{{ _('admin.bia_recovery_options.actions.rename') }}</summary>
+                <form method="post" action="{{ url_for('admin.update_bia_recovery_option', option_id=option.id) }}" class="mt-2 flex flex-col gap-2 min-w-[16rem]">
+                  {{ edit_form.hidden_tag() }}
+                  <label for="option-{{ option.id }}" class="text-xs font-medium">{{ edit_form.label.label.text }}</label>
+                  {{ edit_form.label(id="option-" ~ option.id, class=input_class, required=True, maxlength=255) }}
+                  <button type="submit" class="self-end inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md bg-primary-600 text-white hover:bg-primary-700">{{ _('admin.bia_recovery_options.form.save') }}</button>
+                </form>
+              </details>
+              <form method="post" action="{{ url_for('admin.delete_bia_recovery_option', option_id=option.id) }}" data-confirm-delete="{{ _('admin.bia_recovery_options.actions.delete_confirm', label=option.label) }}">
+                {{ delete_form.hidden_tag() }}
+                <button type="submit" class="text-xs text-red-400 hover:underline">{{ _('admin.bia_recovery_options.actions.delete') }}</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-sm italic text-[var(--color-muted)]">{{ _('admin.bia_recovery_options.empty') }}</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+{# The content security policy blocks inline handlers such as onsubmit. #}
+<script nonce="{{ csp_nonce }}">
+document.querySelectorAll('form[data-confirm-delete]').forEach(function (form) {
+  form.addEventListener('submit', function (event) {
+    if (!window.confirm(form.dataset.confirmDelete)) event.preventDefault();
+  });
+});
+</script>
+{% endblock %}

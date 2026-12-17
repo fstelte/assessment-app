@@ -37,12 +37,21 @@ def format_duration_seconds(seconds: int | None) -> str | None:
 _MONTH_PREFIXES = ("mo", "maand", "mnd")
 _UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "u": 3600, "d": 86400, "w": 604800, "y": 31536000, "j": 31536000}
 _DURATION_PATTERN = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([a-z]+)")
+_WORKING_DAYS_PATTERN = re.compile(r"^\d+(?:[.,]\d+)?\s*(?:(?:working|business)\s+days?|workdays?|werkdag(?:en)?)\b")
+# Complete duration labels, unlike the lenient first-letter match of _DURATION_PATTERN.
+_DURATION_LABEL_PATTERN = re.compile(
+    r"\d+(?:[.,]\d+)?\s*(?:"
+    r"s|secs?|seconds?|seconden?|m|mins?|minutes?|minuut|minuten|h|hrs?|hours?|u|uur|uren|"
+    r"d|days?|dag(?:en)?|w|wks?|weeks?|weken|mo|months?|mnd|maand(?:en)?|y|yrs?|years?|j|jaar|jaren)"
+)
+_SERVICE_LEVEL_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*%?")
 
 
 def parse_duration_seconds(text: str | None) -> int | None:
     """Parse free-text durations such as "4 h", "240 min" or "1,5 uur" into seconds.
 
     Returns None for empty or unparseable text, including a bare number without a unit.
+    A working day counts as 24 hours.
     """
 
     value = (text or "").strip().lower()
@@ -54,9 +63,36 @@ def parse_duration_seconds(text: str | None) -> int | None:
     if match is None:
         return None
     number = float(match.group(1).replace(",", "."))
+    if _WORKING_DAYS_PATTERN.match(value):
+        return round(number * 86400)
     unit = match.group(2)
     size = 2592000 if unit.startswith(_MONTH_PREFIXES) else _UNIT_SECONDS.get(unit[0])
     return round(number * size) if size is not None else None
+
+
+def equals_tier_goal(text: str | None, goal: int | None) -> bool:
+    """Whether the text is the tier goal. Working days never are, so that choice stays visible."""
+
+    if goal is None or _WORKING_DAYS_PATTERN.match((text or "").strip().lower()):
+        return False
+    return parse_duration_seconds(text) == goal
+
+
+def recovery_option_key(kind: str, text: str | None) -> tuple[int, bool] | float | None:
+    """Comparison key for a "duration" or "service_level" value, or None if it is not a complete one.
+
+    Values with the same key mean the same: "4 h" and "240 min", or "99.5%" and "99,5".
+    """
+
+    value = (text or "").strip().lower()
+    if kind == "service_level":
+        match = _SERVICE_LEVEL_PATTERN.fullmatch(value)
+        number = float(match.group(1).replace(",", ".")) if match else None
+        return number if number is not None and number <= 100 else None
+    is_working_days = _WORKING_DAYS_PATTERN.fullmatch(value) is not None
+    if not is_working_days and _DURATION_LABEL_PATTERN.fullmatch(value) is None:
+        return None
+    return parse_duration_seconds(value), is_working_days
 
 
 class BiaTier(db.Model):
@@ -259,7 +295,8 @@ class Component(db.Model):
         """Where the effective "rto"/"rpo" comes from: tier, manual, free_text or None.
 
         Stored text that parses to the tier goal still counts as "tier"; stored text
-        that differs from (or cannot be compared with) the goal is "manual".
+        that differs from (or cannot be compared with) the goal is "manual". So is
+        any value in working days.
         """
 
         stored, goal = self._stored_recovery(field), self._recovery_goal(field)
@@ -267,7 +304,7 @@ class Component(db.Model):
             return "tier" if goal is not None else None
         if goal is None:
             return "free_text"
-        return "tier" if parse_duration_seconds(stored) == goal else "manual"
+        return "tier" if equals_tier_goal(stored, goal) else "manual"
 
     @property
     def effective_rto(self) -> str | None:
@@ -388,6 +425,34 @@ class AvailabilityRequirements(db.Model):
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<AvailabilityRequirements component_id={self.component_id}>"
+
+
+class RecoveryOption(db.Model):
+    """An admin-managed choice for MTD, RTO and RPO ("duration") or MASL ("service_level").
+
+    AvailabilityRequirements stores the chosen label as text, not a reference.
+    """
+
+    __tablename__ = "bia_recovery_options"
+    __table_args__ = (db.UniqueConstraint("kind", "label", name="uq_bia_recovery_options_kind_label"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    kind = db.Column(db.String(20), nullable=False)
+    label = db.Column(db.String(255), nullable=False)
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return f"<RecoveryOption {self.kind}:{self.label!r}>"
+
+
+def recovery_options(kind: str) -> list[RecoveryOption]:
+    """The options of one kind: durations from short to long, service levels from high to low."""
+
+    options = RecoveryOption.query.filter_by(kind=kind).all()
+    return sorted(
+        options,
+        key=lambda option: recovery_option_key(kind, option.label),
+        reverse=kind == "service_level",
+    )
 
 
 class AIIdentificatie(db.Model):

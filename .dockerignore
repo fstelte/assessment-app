@@ -8,8 +8,8 @@
 *.code-workspace
 
 # Python cache and build artifacts
-__pycache__/
-*.py[cod]
+**/__pycache__/
+**/*.py[cod]
 *.pyd
 *.so
 *.egg-info/
@@ -18,6 +18,8 @@ build/
 dist/
 .mypy_cache/
 .pytest_cache/
+.ruff_cache/
+.venv/
 .coverage
 htmlcov/
 
@@ -27,7 +29,16 @@ htmlcov/
 *.env
 *.pem
 
+# Local data that must never end up in an image
+instance/
+scaffold/exports/
+
 # Project directories not needed for runtime image
+.claude/
+.github/
+.minispec/
+graphify-out/
+specs/
 ansible/
 cleanup_script/
 docs/

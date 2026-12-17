@@ -10,6 +10,7 @@ from scaffold.apps.bia.models import (
     ComponentEnvironment,
     Consequences,
     ContextScope,
+    RecoveryOption,
 )
 from scaffold.apps.bia.services.authentication import clear_authentication_cache
 from scaffold.apps.identity.models import ROLE_ADMIN, User, UserStatus, ensure_default_roles
@@ -342,7 +343,9 @@ def test_edit_component_view_updates_component(app, client, login):
 
 def test_manage_component_availability_updates_requirements(app, client, login):
     with app.app_context():
-        context = ContextScope(name="Continuity Plan Six")
+        context = ContextScope(name="Continuity Plan Six", author=User.find_by_email("user@example.com"))
+        for kind, label in (("duration", "1 Hour"), ("duration", "8 Hours"), ("service_level", "99,5%")):
+            db.session.add(RecoveryOption(kind=kind, label=label))
         component = Component(name="Batch Processor", context_scope=context)
         db.session.add_all([context, component])
         db.session.commit()
@@ -350,15 +353,15 @@ def test_manage_component_availability_updates_requirements(app, client, login):
 
     response = client.get(f"/bia/component/{component_id}/availability")
     assert response.status_code == 200
-    assert "Save requirements" in response.data.decode()
+    assert "Availability Targets" in response.data.decode()
 
     post_response = client.post(
         f"/bia/component/{component_id}/availability",
         data={
-            "mtd": "24h",
-            "rto": "8h",
-            "rpo": "30m",
-            "masl": "Minimal core services",
+            "mtd": "",
+            "rto": "8 Hours",
+            "rpo": "1 Hour",
+            "masl": "99,5%",
         },
         follow_redirects=False,
     )
@@ -367,10 +370,10 @@ def test_manage_component_availability_updates_requirements(app, client, login):
     with app.app_context():
         availability = AvailabilityRequirements.query.filter_by(component_id=component_id).first()
         assert availability is not None
-        assert availability.mtd == "24h"
-        assert availability.rto == "8h"
-        assert availability.rpo == "30m"
-        assert availability.masl == "Minimal core services"
+        assert availability.mtd == ""
+        assert availability.rto == "8 Hours"
+        assert availability.rpo == "1 Hour"
+        assert availability.masl == "99,5%"
 
 
 def _owned_component(login, name="Messaging Fabric"):

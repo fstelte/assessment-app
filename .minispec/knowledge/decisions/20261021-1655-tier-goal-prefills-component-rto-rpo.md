@@ -87,3 +87,6 @@ again, which is intended.
 - [[20260925-0625-tier-goals-drive-component-rto-rpo]] (superseded)
 - [[20260925-0620-component-tier-inherit-from-bia]]
 - [[20261021-1655-availability-csv-rto-rpo-source-columns]]
+- [[20261217-0930-recovery-options-checklist-resolutions]] (since 2026-12-17 the forms are
+  dropdowns: the tier goal is the "Follow tier" choice instead of pre-filled text,
+  and values in working days always count as manual)

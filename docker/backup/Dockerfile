@@ -3,6 +3,9 @@ FROM python:3.14-slim-trixie
 
 ENV PYTHONUNBUFFERED=1
 
+# Use HTTPS for the Debian sources: some networks block port 80 for containers.
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|' /etc/apt/sources.list.d/debian.sources
+
 # Changing this value (CI passes the run id) invalidates the cached apt layer so
 # every build picks up the latest Debian security updates.
 ARG APT_CACHE_BUST=0

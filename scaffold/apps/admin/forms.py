@@ -312,6 +312,21 @@ class PartialRestoreExecuteForm(FlaskForm):
     submit = SubmitField(_label("admin.backup.partial_restore.preview.submit"))
 
 
+class BiaRecoveryOptionForm(FlaskForm):
+    """Add or rename a choice for MTD, RTO and RPO ("duration") or MASL ("service_level")."""
+
+    kind = HiddenField(validators=[DataRequired()])
+    label = StringField(
+        _l("admin.bia_recovery_options.form.label"),
+        validators=[DataRequired(), Length(max=255)],
+    )
+    submit = SubmitField(_l("admin.bia_recovery_options.form.add"))
+
+
+class BiaRecoveryOptionDeleteForm(FlaskForm):
+    """CSRF-only form for the delete buttons."""
+
+
 class SSPOptionForm(FlaskForm):
     """Create or update an SSP list option: a law/regulation/policy or a monitoring frequency."""
 

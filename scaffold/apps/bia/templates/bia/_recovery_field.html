@@ -1,0 +1,20 @@
+{#
+  Dropdown for MTD, RTO, RPO or MASL.
+  current: stored value without an equivalent choice, which must be replaced.
+  note: tier goal hint. manual: the value differs from the tier goal. help: explanation.
+#}
+{% macro recovery_field(field, current=None, note=None, manual=False, help=None) %}
+{% set describedby = [field.id ~ '-current' if current else '', field.id ~ '-error' if field.errors else ''] | select | join(' ') %}
+<div>
+  {{ field.label(class="block text-sm font-medium mb-1.5 text-[var(--color-text)]") }}
+  {{ field(class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", aria_describedby=describedby or False, aria_invalid='true' if field.errors else False) }}
+  {% if current %}<div id="{{ field.id }}-current" class="text-xs mt-1 text-amber-600 dark:text-amber-400">{{ _('bia.availability.current_value', value=current) }}</div>{% endif %}
+  {% if note %}<div class="text-xs text-[var(--color-muted)] mt-1">{{ note }}</div>{% endif %}
+  {% if manual %}<div class="text-xs mt-1 text-amber-600 dark:text-amber-400">{{ _('bia.availability.manual_override') }}</div>{% endif %}
+  {% if field.errors %}
+    <div id="{{ field.id }}-error" class="text-xs mt-1 text-red-500">{{ field.errors | join(', ') }}</div>
+  {% elif help %}
+    <div class="text-xs text-[var(--color-muted)] mt-1">{{ help }}</div>
+  {% endif %}
+</div>
+{% endmacro %}

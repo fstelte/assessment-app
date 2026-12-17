@@ -33,6 +33,7 @@ from ...core.i18n import gettext as _, get_locale
 from ...extensions import db
 from ..identity.models import ROLE_ADMIN, ROLE_ASSESSMENT_MANAGER, User, UserStatus
 from .forms import (
+    CHOOSE_VALUE,
     AvailabilityForm,
     BIAAvailabilityForm,
     BIAConsequenceManagerForm,
@@ -48,8 +49,11 @@ from .models import (
     AIIdentificatie,
     AvailabilityRequirements,
     BiaTier,
+    equals_tier_goal,
     format_duration_seconds,
     parse_duration_seconds,
+    recovery_option_key,
+    recovery_options,
     Component,
     ComponentEnvironment,
     Consequences,
@@ -372,17 +376,45 @@ def _apply_availability(requirement: AvailabilityRequirements, form: Availabilit
     for field in ("rto", "rpo"):
         value = (getattr(form, field).data or "").strip()
         goal = getattr(component.effective_tier, f"{field}_goal_seconds", None)
-        if goal is not None and parse_duration_seconds(value) == goal:
+        if equals_tier_goal(value, goal):
             value = ""
         setattr(requirement, field, value)
 
 
-def _prefill_tier_goals(form, component: Component) -> None:
-    """Pre-fill empty RTO/RPO inputs with the effective tier's goal."""
+def _prepare_availability_form(form: AvailabilityForm, component: Component) -> dict[str, str]:
+    """Set the choices and, unless the form is submitted, select the stored values.
 
-    for field in ("rto", "rpo"):
-        form_field = getattr(form, field)
-        form_field.data = form_field.data or component.tier_goal_display(field) or ""
+    Returns the stored values without an equivalent choice; the user must replace those.
+    """
+
+    requirement = component.availability_requirement
+    labels = {
+        kind: {recovery_option_key(kind, option.label): option.label for option in recovery_options(kind)}
+        for kind in ("duration", "service_level")
+    }
+    unmatched: dict[str, str] = {}
+    for name in ("mtd", "rto", "rpo", "masl"):
+        field = form[name]
+        kind = "service_level" if name == "masl" else "duration"
+        goal = getattr(component.effective_tier, f"{name}_goal_seconds", None)
+        if goal is None:
+            empty_label = _("bia.manage_availability.empty.not_set")
+        else:
+            empty_label = _("bia.availability.follow_tier", value=format_duration_seconds(goal))
+        field.choices = [("", empty_label), *((label, label) for label in labels[kind].values())]
+
+        stored = (getattr(requirement, name, None) or "").strip()
+        if not stored or equals_tier_goal(stored, goal):
+            selected = ""
+        else:
+            selected = labels[kind].get(recovery_option_key(kind, stored))
+        if selected is None:
+            unmatched[name] = stored
+            selected = CHOOSE_VALUE
+            field.choices.insert(0, (CHOOSE_VALUE, _("bia.availability.choose")))
+        if not form.is_submitted():
+            field.data = selected
+    return unmatched
 
 
 def _safe_return_target(target: str | None) -> str | None:
@@ -1039,9 +1071,8 @@ def manage_component_availability(component_id: int):
     if not _can_edit_context(component.context_scope):
         flash(_("bia.flash.owner_forbidden"), "danger")
         return redirect(url_for("bia.view_components"))
-    form = AvailabilityForm(obj=component.availability_requirement)
-    if not form.is_submitted():
-        _prefill_tier_goals(form, component)
+    form = AvailabilityForm()
+    current_values = _prepare_availability_form(form, component)
     return_to = _safe_return_target(request.args.get("return_to"))
     if form.validate_on_submit():
         requirement = component.availability_requirement
@@ -1057,6 +1088,7 @@ def manage_component_availability(component_id: int):
         component=component,
         form=form,
         goal_notes=_tier_goal_notes(component),
+        current_values=current_values,
         return_to=return_to,
     )
 
@@ -1188,6 +1220,7 @@ def update_availability(component_id: int):
             403,
         )
     form = AvailabilityForm()
+    _prepare_availability_form(form, component)
     if not form.validate_on_submit():
         return jsonify({"success": False, "errors": form.errors}), 400
     availability = AvailabilityRequirements.query.filter_by(component_id=component_id).first()
@@ -1320,12 +1353,7 @@ def manage_item_availability(item_id: int):
         abort(404)
     if not form.is_submitted():
         form.component_id.data = selected_component.id
-        requirement = selected_component.availability_requirement
-        form.mtd.data = requirement.mtd if requirement else ""
-        form.rto.data = requirement.rto if requirement else ""
-        form.rpo.data = requirement.rpo if requirement else ""
-        form.masl.data = requirement.masl if requirement else ""
-        _prefill_tier_goals(form, selected_component)
+    current_values = _prepare_availability_form(form, selected_component)
     if form.validate_on_submit():
         requirement = selected_component.availability_requirement
         if requirement is None:
@@ -1348,6 +1376,7 @@ def manage_item_availability(item_id: int):
         form=form,
         selected_component=selected_component,
         goal_notes=_tier_goal_notes(selected_component),
+        current_values=current_values,
         availability_rows=availability_rows,
     )
 
@@ -1997,7 +2026,12 @@ def export_availability_requirements():
             if aggr["masl"][0] != float('inf'):
                 final_aggr["masl"] = aggr["masl"][1]
             else:
-                 final_aggr["masl"] = "; ".join(sorted(unique_masl)) if unique_masl else None
+                # Equal values in a different notation ("99.9%" and "99,9%") are shown once.
+                masl_by_key = {}
+                for value in sorted(unique_masl):
+                    key = recovery_option_key("service_level", value)
+                    masl_by_key.setdefault(value if key is None else key, value)
+                final_aggr["masl"] = "; ".join(masl_by_key.values()) or None
 
             summaries.append(
                 {

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "bia/_recovery_field.html" import recovery_field %}
 {% set back_url = return_to or url_for('bia.view_components') %}
 {% block title %}{{ _('bia.manage_component_availability.title', component=component.name) }}{% endblock %}
 {% block content %}
@@ -23,46 +24,10 @@
   <div class="p-5">
     <form method="post" class="flex flex-col gap-4">
       {{ form.hidden_tag() }}
-      <div>
-        {{ form.mtd.label(class="block text-sm font-medium mb-1.5 text-[var(--color-text)]") }}
-        {{ form.mtd(class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", placeholder=_('bia.manage_component_availability.placeholders.mtd')) }}
-        {% if form.mtd.errors %}
-          <div class="text-xs mt-1 text-red-500">{{ form.mtd.errors | join(', ') }}</div>
-        {% else %}
-          <div class="text-xs text-[var(--color-muted)] mt-1">{{ _('bia.manage_component_availability.help.mtd') }}</div>
-        {% endif %}
-      </div>
-      <div>
-        {{ form.rto.label(class="block text-sm font-medium mb-1.5 text-[var(--color-text)]") }}
-        {{ form.rto(class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", placeholder=_('bia.manage_component_availability.placeholders.rto')) }}
-        {% if goal_notes.rto %}<div class="text-xs text-[var(--color-muted)] mt-1">{{ goal_notes.rto }}</div>{% endif %}
-        {% if component.rto_source == 'manual' %}<div class="text-xs mt-1 text-amber-600 dark:text-amber-400">{{ _('bia.availability.manual_override') }}</div>{% endif %}
-        {% if form.rto.errors %}
-          <div class="text-xs mt-1 text-red-500">{{ form.rto.errors | join(', ') }}</div>
-        {% else %}
-          <div class="text-xs text-[var(--color-muted)] mt-1">{{ _('bia.manage_component_availability.help.rto') }}</div>
-        {% endif %}
-      </div>
-      <div>
-        {{ form.rpo.label(class="block text-sm font-medium mb-1.5 text-[var(--color-text)]") }}
-        {{ form.rpo(class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", placeholder=_('bia.manage_component_availability.placeholders.rpo')) }}
-        {% if goal_notes.rpo %}<div class="text-xs text-[var(--color-muted)] mt-1">{{ goal_notes.rpo }}</div>{% endif %}
-        {% if component.rpo_source == 'manual' %}<div class="text-xs mt-1 text-amber-600 dark:text-amber-400">{{ _('bia.availability.manual_override') }}</div>{% endif %}
-        {% if form.rpo.errors %}
-          <div class="text-xs mt-1 text-red-500">{{ form.rpo.errors | join(', ') }}</div>
-        {% else %}
-          <div class="text-xs text-[var(--color-muted)] mt-1">{{ _('bia.manage_component_availability.help.rpo') }}</div>
-        {% endif %}
-      </div>
-      <div>
-        {{ form.masl.label(class="block text-sm font-medium mb-1.5 text-[var(--color-text)]") }}
-        {{ form.masl(class="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-[var(--color-text)] transition focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30", placeholder=_('bia.manage_component_availability.placeholders.masl')) }}
-        {% if form.masl.errors %}
-          <div class="text-xs mt-1 text-red-500">{{ form.masl.errors | join(', ') }}</div>
-        {% else %}
-          <div class="text-xs text-[var(--color-muted)] mt-1">{{ _('bia.manage_component_availability.help.masl') }}</div>
-        {% endif %}
-      </div>
+      {{ recovery_field(form.mtd, current=current_values.mtd, help=_('bia.manage_component_availability.help.mtd')) }}
+      {{ recovery_field(form.rto, current=current_values.rto, note=goal_notes.rto, manual=component.rto_source == 'manual', help=_('bia.manage_component_availability.help.rto')) }}
+      {{ recovery_field(form.rpo, current=current_values.rpo, note=goal_notes.rpo, manual=component.rpo_source == 'manual', help=_('bia.manage_component_availability.help.rpo')) }}
+      {{ recovery_field(form.masl, current=current_values.masl, help=_('bia.manage_component_availability.help.masl')) }}
       <div class="flex justify-end gap-3 pt-2 mt-2 border-t border-[var(--color-border)]">
         <a href="{{ back_url }}" class="inline-flex items-center justify-center font-medium rounded-md px-4 py-2 text-sm transition-colors border border-transparent border-[var(--color-border)] text-[var(--color-muted)] hover:bg-slate-500/10">{{ _('bia.actions.cancel') }}</a>
         <button type="submit" class="inline-flex items-center justify-center font-medium rounded-md px-4 py-2 text-sm transition-colors border border-transparent bg-primary-600 text-white hover:bg-primary-700 shadow-sm">{{ _('bia.manage_component_availability.actions.submit') }}</button>
