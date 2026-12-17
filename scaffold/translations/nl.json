@@ -1623,6 +1623,45 @@
         "deleted": "Label '{name}' verwijderd."
       }
     },
+    "bia_recovery_options": {
+      "page": {
+        "title": "Waarden voor MTD, RTO, RPO en MASL",
+        "subtitle": "Beheer de waarden die in een BIA gekozen kunnen worden. Wijzigingen hier veranderen geen waarden die al in BIA's zijn opgeslagen. Een opgeslagen waarde die niet meer in de lijst staat, moet worden vervangen zodra de beschikbaarheidsvereisten opnieuw worden opgeslagen.",
+        "back": "← Terug naar beheer"
+      },
+      "kind": {
+        "duration": {
+          "heading": "Tijdsduren (MTD, RTO en RPO)",
+          "help": "Een getal en een eenheid, bijvoorbeeld 4 uur, 2 werkdagen of 1 week. Een werkdag telt in vergelijkingen als 24 uur."
+        },
+        "service_level": {
+          "heading": "Serviceniveaus (MASL)",
+          "help": "Een percentage van 0 tot 100, bijvoorbeeld 99,5%."
+        }
+      },
+      "form": {
+        "label": "Waarde",
+        "add": "Toevoegen",
+        "save": "Opslaan"
+      },
+      "actions": {
+        "heading": "Acties",
+        "rename": "Hernoemen",
+        "delete": "Verwijderen",
+        "delete_confirm": "\"{label}\" verwijderen? BIA's die deze waarde gebruiken, houden die totdat hun beschikbaarheidsvereisten opnieuw worden opgeslagen."
+      },
+      "empty": "Nog geen waarden. Gebruikers kunnen deze velden alleen leeg laten.",
+      "errors": {
+        "unreadable_duration": "\"{label}\" kan niet worden gebruikt. Vul een getal en een eenheid in, bijvoorbeeld 4 uur.",
+        "unreadable_service_level": "\"{label}\" kan niet worden gebruikt. Vul een percentage van 0 tot 100 in.",
+        "duplicate": "\"{label}\" betekent hetzelfde als \"{existing}\", dat al in de lijst staat."
+      },
+      "flash": {
+        "created": "\"{label}\" toegevoegd.",
+        "updated": "\"{label}\" opgeslagen.",
+        "deleted": "\"{label}\" verwijderd."
+      }
+    },
     "bia_tiers": {
       "title": "BIA Niveau Beheer",
       "heading": "BIA Niveau Beheer",
@@ -1957,6 +1996,7 @@
         }
       },
       "link_risk_management": "Risicobeheer",
+      "link_recovery_options": "Waarden voor MTD, RTO, RPO en MASL",
       "link_ssp_options": "SSP-lijsten"
     },
     "backup": {

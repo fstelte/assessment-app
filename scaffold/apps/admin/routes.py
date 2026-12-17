@@ -44,7 +44,15 @@ from ..ssp.principle_importer import import_principles_from_mapping
 from ...models import AuditLog
 from ..identity.models import MFASetting, PasskeyCredential, Role, User, UserStatus, ROLE_CONTROL_OWNER
 from ..bia.localization import translate_authentication_label
-from ..bia.models import AuthenticationMethod, BiaTier, Component, InformationLabel
+from ..bia.models import (
+    AuthenticationMethod,
+    BiaTier,
+    Component,
+    InformationLabel,
+    RecoveryOption,
+    recovery_option_key,
+    recovery_options,
+)
 from ..bia.services.authentication import clear_authentication_cache
 from ..risk.forms import RiskForm, RiskThresholdForm
 from ..risk.models import (
@@ -76,6 +84,8 @@ from .forms import (
     AuthenticationMethodToggleForm,
     BackupCreateForm,
     BackupRestoreForm,
+    BiaRecoveryOptionDeleteForm,
+    BiaRecoveryOptionForm,
     BiaTierForm,
     ControlCreateForm,
     ControlDeleteForm,
@@ -2118,6 +2128,128 @@ def edit_bia_tier(tier_id: int):
             return redirect(url_for("admin.list_bia_tiers"))
 
     return render_template("admin/bia_tier_form.html", form=form, tier=tier)
+
+
+# ---------------------------------------------------------------------------
+# BIA recovery options: the MTD/RTO/RPO and MASL lists (decision 20261217-0840)
+# ---------------------------------------------------------------------------
+
+_RECOVERY_KINDS = ("duration", "service_level")
+
+
+def _recovery_option_error(kind: str, label: str, exclude_id: int | None = None) -> str | None:
+    """Why a label cannot be used: unreadable, or equal to another option of its kind."""
+
+    key = recovery_option_key(kind, label)
+    if key is None:
+        return _(f"admin.bia_recovery_options.errors.unreadable_{kind}", label=label)
+    for option in recovery_options(kind):
+        if option.id != exclude_id and recovery_option_key(kind, option.label) == key:
+            return _("admin.bia_recovery_options.errors.duplicate", label=label, existing=option.label)
+    return None
+
+
+@bp.route("/bia/recovery-options", methods=["GET", "POST"])
+@login_required
+@require_fresh_login()
+def bia_recovery_options():
+    """List and add the choices for MTD, RTO, RPO and MASL."""
+    _require_admin()
+
+    if request.method == "POST":
+        form = BiaRecoveryOptionForm()
+        if form.validate_on_submit():
+            kind = form.kind.data
+            if kind not in _RECOVERY_KINDS:
+                abort(400)
+            label = " ".join(form.label.data.split())
+            error = _recovery_option_error(kind, label)
+            if error:
+                flash(error, "danger")
+            else:
+                option = RecoveryOption(kind=kind, label=label)
+                db.session.add(option)
+                db.session.flush()
+                log_event(
+                    action="bia_recovery_option_created",
+                    entity_type="bia_recovery_option",
+                    entity_id=option.id,
+                    details={"kind": kind, "label": label},
+                )
+                db.session.commit()
+                flash(_("admin.bia_recovery_options.flash.created", label=label), "success")
+        else:
+            for errors in form.errors.values():
+                for error in errors:
+                    flash(error, "danger")
+        return redirect(url_for("admin.bia_recovery_options"))
+
+    sections = [
+        {
+            "kind": kind,
+            "create_form": BiaRecoveryOptionForm(kind=kind),
+            "rows": [(option, BiaRecoveryOptionForm(obj=option)) for option in recovery_options(kind)],
+        }
+        for kind in _RECOVERY_KINDS
+    ]
+    return render_template(
+        "admin/bia_recovery_options.html",
+        sections=sections,
+        delete_form=BiaRecoveryOptionDeleteForm(),
+    )
+
+
+@bp.post("/bia/recovery-options/<int:option_id>")
+@login_required
+@require_fresh_login()
+def update_bia_recovery_option(option_id: int):
+    """Rename an option. Values already stored in BIAs keep their text."""
+    _require_admin()
+    option = db.session.get(RecoveryOption, option_id) or abort(404)
+    form = BiaRecoveryOptionForm()
+    if form.validate_on_submit():
+        label = " ".join(form.label.data.split())
+        error = _recovery_option_error(option.kind, label, exclude_id=option.id)
+        if error:
+            flash(error, "danger")
+        else:
+            previous_label = option.label
+            option.label = label
+            log_event(
+                action="bia_recovery_option_updated",
+                entity_type="bia_recovery_option",
+                entity_id=option.id,
+                details={"kind": option.kind, "label": label, "previous_label": previous_label},
+            )
+            db.session.commit()
+            flash(_("admin.bia_recovery_options.flash.updated", label=label), "success")
+    else:
+        for errors in form.errors.values():
+            for error in errors:
+                flash(error, "danger")
+    return redirect(url_for("admin.bia_recovery_options"))
+
+
+@bp.post("/bia/recovery-options/<int:option_id>/delete")
+@login_required
+@require_fresh_login()
+def delete_bia_recovery_option(option_id: int):
+    """Delete an option. Values already stored in BIAs keep their text."""
+    _require_admin()
+    option = db.session.get(RecoveryOption, option_id) or abort(404)
+    if not BiaRecoveryOptionDeleteForm().validate_on_submit():
+        abort(400)
+    label = option.label
+    log_event(
+        action="bia_recovery_option_deleted",
+        entity_type="bia_recovery_option",
+        entity_id=option.id,
+        details={"kind": option.kind, "label": label},
+    )
+    db.session.delete(option)
+    db.session.commit()
+    flash(_("admin.bia_recovery_options.flash.deleted", label=label), "success")
+    return redirect(url_for("admin.bia_recovery_options"))
 
 
 # ---------------------------------------------------------------------------
