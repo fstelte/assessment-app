@@ -164,7 +164,7 @@ Estimates include tests. Each task contains the tests for its own code.
 ## Progress
 
 - [x] Task 1: Read working days and compare values
-- [ ] Task 2: Table and default values
+- [x] Task 2: Table and default values
 - [ ] Task 3: Dropdowns on the availability forms
 - [ ] Task 4: Admin page for the lists
 - [ ] Task 5: Full check, documentation and version

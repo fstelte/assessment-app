@@ -427,6 +427,34 @@ class AvailabilityRequirements(db.Model):
         return f"<AvailabilityRequirements component_id={self.component_id}>"
 
 
+class RecoveryOption(db.Model):
+    """An admin-managed choice for MTD, RTO and RPO ("duration") or MASL ("service_level").
+
+    AvailabilityRequirements stores the chosen label as text, not a reference.
+    """
+
+    __tablename__ = "bia_recovery_options"
+    __table_args__ = (db.UniqueConstraint("kind", "label", name="uq_bia_recovery_options_kind_label"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    kind = db.Column(db.String(20), nullable=False)
+    label = db.Column(db.String(255), nullable=False)
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return f"<RecoveryOption {self.kind}:{self.label!r}>"
+
+
+def recovery_options(kind: str) -> list[RecoveryOption]:
+    """The options of one kind: durations from short to long, service levels from high to low."""
+
+    options = RecoveryOption.query.filter_by(kind=kind).all()
+    return sorted(
+        options,
+        key=lambda option: recovery_option_key(kind, option.label),
+        reverse=kind == "service_level",
+    )
+
+
 class AIIdentificatie(db.Model):
     """AI risk classification for a component."""
 
