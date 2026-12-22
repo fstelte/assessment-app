@@ -53,6 +53,7 @@ from ..apps.risk.models import (
     RiskTreatmentOption,
 )
 from ..apps.maturity.models import MaturityAnswer, MaturityAssessment, MaturityLevel, MaturityScore
+from ..apps.api.models import ApiToken
 from .audit import AuditLog
 
 __all__ = [
@@ -78,6 +79,7 @@ __all__ = [
     "AssessmentTemplate",
     "Control",
     "AuditTrail",
+    "ApiToken",
     "AuditLog",
     "Risk",
     "RiskChance",

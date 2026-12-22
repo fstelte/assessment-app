@@ -95,6 +95,12 @@ class Settings:
     nvd_api_key: str = ""
     nvd_lookup_timeout_seconds: int = 5
     kev_lookup_timeout_seconds: int = 5
+    # Read-only API (feature 20261222-082115, decisions 20261222-0840 and -0930).
+    api_token_max_lifetime_days: int = 90
+    api_rate_limit: str = "120/minute"
+    api_auth_fail_rate_limit: str = "20/minute"
+    api_docs_enabled: bool = True
+    api_database_url: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -183,6 +189,11 @@ class Settings:
                 "KEV_LOOKUP_TIMEOUT_SECONDS",
                 defaults.kev_lookup_timeout_seconds,
             ),
+            api_token_max_lifetime_days=_int_env("API_TOKEN_MAX_LIFETIME_DAYS", defaults.api_token_max_lifetime_days),
+            api_rate_limit=os.getenv("API_RATE_LIMIT", defaults.api_rate_limit),
+            api_auth_fail_rate_limit=os.getenv("API_AUTH_FAIL_RATE_LIMIT", defaults.api_auth_fail_rate_limit),
+            api_docs_enabled=_bool_env("API_DOCS_ENABLED", defaults.api_docs_enabled),
+            api_database_url=os.getenv("API_DATABASE_URL", defaults.api_database_url),
         )
 
     def flask_config(self) -> dict[str, object]:
@@ -260,6 +271,11 @@ class Settings:
             "NVD_API_KEY": self.nvd_api_key,
             "NVD_LOOKUP_TIMEOUT_SECONDS": self.nvd_lookup_timeout_seconds,
             "KEV_LOOKUP_TIMEOUT_SECONDS": self.kev_lookup_timeout_seconds,
+            "API_TOKEN_MAX_LIFETIME_DAYS": self.api_token_max_lifetime_days,
+            "API_RATE_LIMIT": self.api_rate_limit,
+            "API_AUTH_FAIL_RATE_LIMIT": self.api_auth_fail_rate_limit,
+            "API_DOCS_ENABLED": self.api_docs_enabled,
+            "API_DATABASE_URL": self.api_database_url,
         }
 
     def saml_allowed_groups(self) -> List[str]:
