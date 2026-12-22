@@ -13,6 +13,7 @@ Unified scaffold that layers the existing `bia_app` and `csa_app` domains into a
 - BIA recovery values (MTD, RTO, RPO and MASL) are chosen from lists that admins manage at `/admin/bia/recovery-options`.
 - Control Self Assessment (CSA) with two methods: the standard green/amber/red questionnaire, or a yes/no conclusion on Design, Existence and Operating Effectiveness.
 - Risk assessment workspace with dashboard cards, CSA-linked mitigation plans, and configurable severity thresholds.
+- Optional read-only REST API for the risk workspace (`/api/v1`, Swagger UI at `/api/v1/docs`), in its own container, with short-lived tokens that only admins can issue. See "Read-only API" in `docs/deployment.md`.
 - CMMI Maturity Assessment module for scoring controls against standard maturity levels (Initial to Optimizing) with evidence tracking.
 - DPIA / FRIA module linked to BIA components with editable risk registers, mitigating measures, colored risk severity badges, and a four-state workflow (in progress, in review, finished, abandoned).
 - Dynamic registry for discovering and wiring additional app blueprints.

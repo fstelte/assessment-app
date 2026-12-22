@@ -114,9 +114,11 @@ Without the `--env-file` flag, `${DATABASE_URL}` remains empty during compose pa
 - After the restore, and before the containers start again, the service gives every user a new
   session token, so everyone has to sign in again. The result is logged and stored in the state
   file under `last_processed.session_rotation`. See [Sessions after a restore](#sessions-after-a-restore).
+- It also revokes every API token, and stores the result under
+  `last_processed.api_token_revocation`. See [API tokens after a restore](#api-tokens-after-a-restore).
 - Mount both `./backups:/backups` and `./restore:/restore` when running the overlay so backups and queued restores persist.
 - Provide Docker API access (`/var/run/docker.sock`) and populate the relevant environment variables in `.env.production`:
-  - `RESTORE_STOP_CONTAINERS` — comma-separated container names to stop before the restore (for example `assessment-app-web-1`).
+  - `RESTORE_STOP_CONTAINERS` — comma-separated container names to stop before the restore (for example `assessment-app-web-1`). Add the `api` container when the API is on.
   - `RESTORE_START_CONTAINERS` — optional additional containers to start afterwards.
   - `RESTORE_WATCH_DIR`, `RESTORE_STATE_FILE`, `RESTORE_POLL_INTERVAL`, `RESTORE_STOP_TIMEOUT`, `RESTORE_STOP_WAIT_SECONDS`, `RESTORE_START_WAIT_SECONDS`, and `RESTORE_SQLITE_PATH` for advanced configuration.
 - Bring the helper services online with:
@@ -276,3 +278,128 @@ restore log shows `WARNING: session token rotation failed` and the state file sa
   ```
 
 Both sign out every user, including yourself.
+
+## Read-only API
+
+Version 2026.12.4 adds a read-only REST API for the risk workspace, documented with
+OpenAPI. It runs as its own `api` container from the same image as `web`, and it is off
+until you turn it on.
+
+### Turning it on
+
+1. Add `api` to `COMPOSE_PROFILES` in `.env.production` (for example `COMPOSE_PROFILES=api`).
+2. Start the stack with `--env-file`. The `api` service reads its settings from
+   `${...}` values when compose parses the file, not from an `env_file`:
+
+   ```bash
+   docker compose --env-file .env.production -f docker/compose.prod.yml up -d
+   ```
+
+3. Check it through the gateway: `curl -fsS http://localhost:8000/api/v1/health` returns
+   `{"status": "ok"}`. When the `api` service is not running, the gateway answers every
+   `/api/v1/` request with a JSON 503 (`API not enabled or unavailable`).
+
+The `web` container runs the migrations; the `api` container never does. Migration
+`20261222_0001` adds the `api_tokens` table.
+
+The API is **Docker-only in this version**. The Ansible `default_install` role (native
+install) does not run it.
+
+### Settings
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `API_TOKEN_MAX_LIFETIME_DAYS` | `90` | Longest lifetime an admin can give a token. Lifetimes above it are not offered. |
+| `API_RATE_LIMIT` | `120/minute` | Requests per token. Over the limit: 429 with `Retry-After`. |
+| `API_AUTH_FAIL_RATE_LIMIT` | `20/minute` | Failed sign-ins per client IP. Over the limit, that IP gets 429 even with a valid token. |
+| `API_DOCS_ENABLED` | `true` | Serve the Swagger UI and `openapi.json`. Set to `false` to hide both. |
+| `API_DATABASE_URL` | *(empty: `DATABASE_URL`)* | Database URL for the API only, for example a restricted Postgres role (see below). |
+
+The `api` container also needs these, which it gets from the same variables as `web`:
+
+- `SECRET_KEY` and `FIELD_ENCRYPTION_KEYS`. Some user fields are encrypted, and the API
+  reads them for risk owners. Without the keys, those requests fail.
+- `PROXY_FIX_ENABLED` and `PROXY_FIX_X_*` (enabled by default for `api`). Behind the
+  gateway, the per-IP limit only sees the real client address with these on. With them
+  off, every client shares the gateway's address and one bad client can block all of them.
+- `REDIS_URL` is set in the compose file, so the rate limits count across workers.
+
+### Tokens
+
+- Admins issue and revoke tokens at **Administration → Users → API tokens**
+  (`/admin/api/tokens`), after a recent sign-in. Other roles cannot.
+- A token has a name, a lifetime (1 hour, 1 day, 7 days, 30 days or 90 days, up to
+  `API_TOKEN_MAX_LIFETIME_DAYS`) and a scope. The only scope is `risk:read`.
+- The token is shown **once**, right after it is created. The app stores only a hash
+  and the first characters (for example `aat_AbC123`), which the list and the logs show.
+- Tokens are service credentials: they keep working when the admin who created them
+  leaves or loses the admin role. Any admin can revoke any token.
+- Issuing and revoking are in the audit log (`api_token_created`, `api_token_revoked`).
+- For BI tools and other integrations, use the shortest lifetime that fits and give each
+  integration its own token. Issue the new token before the old one expires, update the
+  tool, then revoke the old token.
+
+### Using the API
+
+```bash
+curl -H "Authorization: Bearer aat_..." \
+  "https://<host>/api/v1/risks?status=open&page=1&page_size=50"
+```
+
+- `GET /api/v1/risks` lists risks with their linked components, controls and ticket
+  links. Filters: `status` (`all`, `open`, `mitigated`, `closed`) and `updated_since`
+  (ISO 8601). Paging: `page` and `page_size` (at most 200). The response headers
+  `X-Total-Count` and `Link` give the total and the next page.
+- `GET /api/v1/risks/{id}` returns one risk, `GET /api/v1/risk-reference` the
+  severity thresholds and the allowed values.
+- Swagger UI: `/api/v1/docs`. The OpenAPI document: `/api/v1/openapi.json`.
+- Errors:
+  - **401** when the token is missing, unknown, revoked or expired. The response is
+    the same for each; the reason is only in the `api` container log.
+  - **403** when the token lacks the scope.
+  - **404** when the risk does not exist.
+  - **422** when a query parameter is invalid. Parameters are checked before the token,
+    so a bad parameter gives 422 even without a token.
+  - **429** when a rate limit is reached.
+- Every request except `/health` is logged by the `api` container as one line with the
+  method, path, status, token prefix, failure reason and duration.
+- The API sends no CORS headers, so a browser page on another site cannot call it.
+
+### A restricted database role
+
+`API_DATABASE_URL` lets the API connect as a role that cannot change data. The API does
+write one column: it updates `api_tokens.last_used_at` on every authenticated request.
+Grant that column, or every request fails. As the database owner:
+
+```sql
+CREATE ROLE scaffold_api LOGIN PASSWORD '<strong password>';
+GRANT CONNECT ON DATABASE scaffold TO scaffold_api;
+GRANT USAGE ON SCHEMA public TO scaffold_api;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO scaffold_api;
+ALTER DEFAULT PRIVILEGES FOR ROLE scaffold IN SCHEMA public GRANT SELECT ON TABLES TO scaffold_api;
+GRANT UPDATE (last_used_at) ON api_tokens TO scaffold_api;
+```
+
+Then set `API_DATABASE_URL=postgresql+psycopg://scaffold_api:<password>@postgres:5432/scaffold`.
+The default privileges cover tables that later migrations create. Run the statements
+again if you restore into a new database.
+
+### API tokens after a restore
+
+A restore can bring back tokens that were revoked, or that belong to another
+environment. So every restore revokes **all** API tokens:
+
+- **Full restore** (`db-restore` service): right after the session rotation. Logged as
+  `API tokens revoked: N`, and stored in the state file under
+  `last_processed.api_token_revocation` (`revoked`, `skipped` or `failed`). A backup
+  from before migration `20261222_0001` has no token table: the step is `skipped`.
+- **Partial restore**: after the session rotation. The `partial_restore_execute` audit
+  event records `api_tokens_revoked`.
+
+Issue new tokens afterwards and update the integrations. If the step fails, the restore
+is not undone: the log or the results page shows a warning, and you revoke the tokens on
+the API tokens page.
+
+Add the `api` container to `RESTORE_STOP_CONTAINERS` (for example
+`assessment_app-web-1,assessment_app-api-1`), so it does not serve requests while the
+database is restored.

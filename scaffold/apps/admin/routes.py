@@ -2831,6 +2831,8 @@ def partial_restore_execute():
             "sessions_kept_user_id": (
                 completed_run.initiated_by_user_id if completed_run.sessions_rotated is not None else None
             ),
+            # A restore revokes every API token (decision 20261222-0930).
+            "api_tokens_revoked": completed_run.api_tokens_revoked,
         },
     )
     db.session.commit()

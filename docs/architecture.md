@@ -40,6 +40,20 @@ scaffold/
 
 Each module exposes a `register(app)` function or a `blueprints` collection so the registry can attach routes, CLI commands, and signal handlers automatically.
 
+`apps/api/` is the exception: it has no `register()` and is not in the registry, because it belongs to a second application, described below.
+
+## Read-only API
+
+The read-only REST API (2026.12.4) is a second application in the same package, so it shares the models and the image but runs in its own process.
+
+- `scaffold/api_app.py` defines `create_api_app()`. It initialises only the database and the rate limiter: no login manager, sessions, CSRF or templates. flask-smorest builds the OpenAPI document and the Swagger UI.
+- `scaffold/apps/api/` holds the `ApiToken` model (`api_tokens` table), the `require_api_token(scope)` decorator, the response schemas and the `risk_v1` blueprint under `/api/v1`.
+- Tokens are opaque bearer tokens. Only a SHA-256 hash is stored, and every request checks the database, so revoking takes effect at once.
+- In Docker, the opt-in `api` compose service runs `gunicorn "scaffold:create_api_app()"`. The nginx gateway sends `/api/v1/` to it and answers with a JSON 503 when it is not running. The `web` container keeps everything else, including the older session-based `/api/risks` endpoint.
+- Admins manage tokens in the main app (`/admin/api/tokens`). A restore revokes every token.
+
+Decision records: `.minispec/knowledge/decisions/20261222-0830` to `-0930`. Operator steps: `docs/deployment.md`, "Read-only API".
+
 ## Authentication Strategy
 
 - Consolidate the CSA user lifecycle (`UserStatus`, role relationships, MFA settings) with BIA-specific constraints.
