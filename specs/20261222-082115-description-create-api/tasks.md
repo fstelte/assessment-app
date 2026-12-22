@@ -298,7 +298,7 @@ ships its own tests (constitution III).
 - [x] Task 3: The `require_api_token(scope)` decorator (10 tests pass)
 - [x] Task 4: The `create_api_app()` factory and health endpoint (10 tests pass)
 - [x] Task 5: Risk schemas, `GET /risks/{id}` and `GET /risk-reference` (6 tests pass; also fixed create_api_app to import every apps/*/models so mappers configure)
-- [ ] Task 6: The `GET /risks` list endpoint
+- [x] Task 6: The `GET /risks` list endpoint (13 tests pass; query parameters are validated before the token, so bad parameters give 422 even without a token)
 - [ ] Task 7: Per-token rate limit and access log
 - [ ] Task 8: Admin token UI
 - [ ] Task 9: Compose service and nginx routing

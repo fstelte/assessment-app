@@ -116,6 +116,17 @@ class RiskSchema(Schema):
     updated_at = _datetime()
 
 
+class RiskListArgsSchema(Schema):
+    status = fields.String(
+        load_default="all",
+        validate=OneOf(["open", "mitigated", "closed", "all"]),
+        metadata={"description": "open: not closed and not mitigated; mitigated: mitigated, not closed; closed."},
+    )
+    updated_since = fields.DateTime(
+        metadata={"description": "ISO-8601. Only risks with updated_at at or after this time. No offset means UTC."},
+    )
+
+
 class SeverityThresholdSchema(Schema):
     severity = fields.String(validate=OneOf(_values(RiskSeverity)))
     min_score = fields.Integer()

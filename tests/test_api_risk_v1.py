@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -81,7 +81,69 @@ def test_get_unknown_risk_is_json_404(api_client, auth):
     assert response.get_json()["code"] == 404
 
 
-@pytest.mark.parametrize("path", ["/api/v1/risks/1", "/api/v1/risk-reference"])
+def _seed_list():
+    base = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    specs = [
+        ("open-1", {}),
+        ("open-2", {}),
+        ("mitigated", {"mitigated_at": base}),
+        ("closed", {"closed_at": base}),
+        ("mitigated-closed", {"mitigated_at": base, "closed_at": base}),
+    ]
+    risks = []
+    for offset, (title, extra) in enumerate(specs):
+        risks.append(make_risk(title=title, updated_at=base + timedelta(days=offset), **extra))
+    return base, risks
+
+
+def _titles(response):
+    return [item["title"] for item in response.get_json()]
+
+
+def test_list_pages_are_stable_with_headers(api_client, auth):
+    _seed_list()
+
+    pages = [api_client.get(f"/api/v1/risks?page={n}&page_size=2", headers=auth) for n in (1, 2, 3)]
+
+    assert [_titles(p) for p in pages] == [["open-1", "open-2"], ["mitigated", "closed"], ["mitigated-closed"]]
+    assert pages[0].headers["X-Total-Count"] == "5"
+    assert 'rel="next"' in pages[0].headers["Link"] and "page=2" in pages[0].headers["Link"]
+    assert 'rel="next"' not in pages[2].headers["Link"]
+    assert 'rel="prev"' in pages[2].headers["Link"]
+
+
+@pytest.mark.parametrize(
+    "status, expected",
+    [
+        ("open", ["open-1", "open-2"]),
+        ("mitigated", ["mitigated"]),
+        ("closed", ["closed", "mitigated-closed"]),
+        ("all", ["open-1", "open-2", "mitigated", "closed", "mitigated-closed"]),
+    ],
+)
+def test_list_status_filter(api_client, auth, status, expected):
+    _seed_list()
+
+    assert _titles(api_client.get(f"/api/v1/risks?status={status}", headers=auth)) == expected
+
+
+@pytest.mark.parametrize("since", ["2026-12-03T12:00:00", "2026-12-03T12:00:00+00:00", "2026-12-03T13:00:00+01:00"])
+def test_list_updated_since_treats_naive_as_utc(api_client, auth, since):
+    _seed_list()
+
+    response = api_client.get("/api/v1/risks", query_string={"updated_since": since}, headers=auth)
+
+    assert _titles(response) == ["mitigated", "closed", "mitigated-closed"]
+
+
+@pytest.mark.parametrize("query", ["page_size=500", "status=bogus", "updated_since=yesterday", "page=0"])
+def test_list_invalid_parameters_are_422(api_client, auth, query):
+    response = api_client.get(f"/api/v1/risks?{query}", headers=auth)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("path", ["/api/v1/risks", "/api/v1/risks/1", "/api/v1/risk-reference"])
 def test_endpoints_require_token(api_client, path):
     assert api_client.get(path).status_code == 401
 
@@ -102,7 +164,7 @@ def test_risk_reference(api_client, auth, thresholds):
 def test_spec_documents_paths_with_bearer_auth(api_client):
     paths = api_client.get("/api/v1/openapi.json").get_json()["paths"]
 
-    for path in ("/api/v1/risks/{risk_id}", "/api/v1/risk-reference"):
+    for path in ("/api/v1/risks", "/api/v1/risks/{risk_id}", "/api/v1/risk-reference"):
         operation = paths[path]["get"]
         assert operation["security"] == [{"bearerAuth": []}]
         assert {"200", "401", "403"} <= set(operation["responses"])
