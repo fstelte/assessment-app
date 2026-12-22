@@ -683,3 +683,7 @@ def _start_audit_cleanup_worker(app: Flask) -> None:
     storage["cleanup_thread"] = worker
 
     atexit.register(stop_event.set)
+
+
+# The API container runs gunicorn with "scaffold:create_api_app()".
+from .api_app import create_api_app  # noqa: E402
