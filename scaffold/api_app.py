@@ -8,6 +8,9 @@ or UI routes.
 
 from __future__ import annotations
 
+import importlib
+import pkgutil
+
 import sqlalchemy as sa
 from flask import Flask, jsonify, request
 from flask_smorest import Api
@@ -30,6 +33,22 @@ _DOCS_CSP = (
     "connect-src 'self'; "
     "frame-ancestors 'none'"
 )
+
+
+def _import_all_models() -> None:
+    # scaffold.models does not cover every domain (ssp, threat, dpia, ...); the web
+    # app imports those through its module registry. Mapper configuration needs all
+    # of them (e.g. ContextScope -> SSPlan), so import every apps/<name>/models.
+    # This only defines model classes; no blueprint or route is registered.
+    from . import apps, models  # noqa: F401
+
+    for info in pkgutil.iter_modules(apps.__path__):
+        name = f"{apps.__name__}.{info.name}.models"
+        try:
+            importlib.import_module(name)
+        except ModuleNotFoundError as exc:
+            if exc.name != name:
+                raise
 
 
 def create_api_app(settings: Settings | None = None) -> Flask:
@@ -66,7 +85,7 @@ def create_api_app(settings: Settings | None = None) -> Flask:
     if app.config.get("REDIS_URL"):
         app.config.setdefault("RATELIMIT_STORAGE_URI", app.config["REDIS_URL"])
     limiter.init_app(app)
-    from . import models as _models  # noqa: F401 - register metadata
+    _import_all_models()
 
     api = Api(app)
     api.spec.components.security_scheme("bearerAuth", {"type": "http", "scheme": "bearer"})
