@@ -301,6 +301,6 @@ ships its own tests (constitution III).
 - [x] Task 6: The `GET /risks` list endpoint (13 tests pass; query parameters are validated before the token, so bad parameters give 422 even without a token)
 - [x] Task 7: Per-token rate limit and access log (4 tests pass; limits checked inside require_api_token with the limiter's storage instead of a key function, because flask-limiter decorators run before the token is known; Task 11 must document PROXY_FIX_ENABLED for the api service)
 - [x] Task 8: Admin token UI (9 tests pass; screenshot evidence pending a dev-app run, see Task 9)
-- [ ] Task 9: Compose service and nginx routing
+- [ ] Task 9: Compose service and nginx routing (config committed; curl verification with and without the api profile pending: Docker was not running. Task 11 must document --env-file for the api profile, FIELD_ENCRYPTION_KEYS for the api service, and assessment_app-api-1 in RESTORE_STOP_CONTAINERS)
 - [ ] Task 10: Restore revokes all API tokens
 - [ ] Task 11: Documentation and release notes
