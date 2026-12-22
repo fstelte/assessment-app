@@ -294,7 +294,7 @@ ships its own tests (constitution III).
 
 ## Progress
 - [ ] Task 1: Add the flask-smorest dependency and bump the version
-- [ ] Task 2: ApiToken model, scopes, config and migration
+- [x] Task 2: ApiToken model, scopes, config and migration (fcbc57b; 12 tests pass; migration up/down/up verified on SQLite from a stamped 20261217_0001 schema, Postgres pending Task 9)
 - [ ] Task 3: The `require_api_token(scope)` decorator
 - [ ] Task 4: The `create_api_app()` factory and health endpoint
 - [ ] Task 5: Risk schemas, `GET /risks/{id}` and `GET /risk-reference`
