@@ -1577,3 +1577,56 @@ class TestSessionRotationAfterRestore:
 
         assert run.status == "completed" and run.sessions_rotated is None
         assert any("could not be signed out" in w for w in run.warnings)
+
+
+# ---------------------------------------------------------------------------
+# API token revocation after a partial restore (decision 20261222-0930, Task 10)
+# ---------------------------------------------------------------------------
+
+
+class TestApiTokenRevocationAfterRestore:
+    _orchestrate = staticmethod(TestSessionRotationAfterRestore._orchestrate)
+
+    @staticmethod
+    def _tokens():
+        from datetime import timedelta
+
+        from scaffold.apps.api.models import ApiToken
+
+        active, _ = ApiToken.issue(name="ci", scopes=["risk:read"], lifetime=timedelta(days=1), created_by=None)
+        revoked, _ = ApiToken.issue(name="old", scopes=["risk:read"], lifetime=timedelta(days=1), created_by=None)
+        revoked.revoke(None)
+        db.session.commit()
+        return active.id, revoked.id, revoked.revoked_at
+
+    def test_active_tokens_are_revoked(self, app, tmp_path):
+        from scaffold.apps.admin.backup_utils import TableRestoreResult, load_run_state
+        from scaffold.apps.api.models import ApiToken
+
+        active_id, revoked_id, revoked_at = self._tokens()
+        run = self._orchestrate(tmp_path, {"items": TableRestoreResult("items", "restored", 1)}, None)
+
+        assert run.status == "completed" and run.api_tokens_revoked == 1 and run.warnings == []
+        db.session.expire_all()
+        assert not db.session.get(ApiToken, active_id).is_active
+        assert db.session.get(ApiToken, revoked_id).revoked_at == revoked_at  # already revoked: untouched
+        assert load_run_state(run.run_id, tmp_path).api_tokens_revoked == 1
+
+    def test_failed_run_revokes_nothing(self, app, tmp_path):
+        from scaffold.apps.admin.backup_utils import TableRestoreResult
+        from scaffold.apps.api.models import ApiToken
+
+        active_id, _, _ = self._tokens()
+        run = self._orchestrate(tmp_path, {"items": TableRestoreResult("items", "failed")}, None)
+
+        assert run.status == "failed" and run.api_tokens_revoked is None
+        assert db.session.get(ApiToken, active_id).is_active
+
+    def test_revocation_error_warns_and_keeps_status(self, app, tmp_path):
+        from scaffold.apps.admin.backup_utils import TableRestoreResult
+
+        with patch("sqlalchemy.update", side_effect=RuntimeError("db down")):
+            run = self._orchestrate(tmp_path, {"items": TableRestoreResult("items", "restored", 1)}, None)
+
+        assert run.status == "completed" and run.api_tokens_revoked is None
+        assert any("could not be revoked" in w for w in run.warnings)

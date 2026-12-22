@@ -164,6 +164,7 @@ class PartialRestoreRun:
     table_results: list[TableRestoreResult] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     sessions_rotated: int | None = None  # users logged out after the run; None = no rotation
+    api_tokens_revoked: int | None = None  # API tokens revoked after the run; None = none revoked
 
 
 # ---------------------------------------------------------------------------
@@ -984,6 +985,7 @@ def save_run_state(run: PartialRestoreRun, state_dir: Path | None = None) -> Non
             "table_results": [_result_to_dict(r) for r in run.table_results],
             "warnings": run.warnings,
             "sessions_rotated": run.sessions_rotated,
+            "api_tokens_revoked": run.api_tokens_revoked,
         },
         indent=2,
     )
@@ -1017,6 +1019,7 @@ def load_run_state(run_id: str, state_dir: Path | None = None) -> PartialRestore
         table_results=table_results,
         warnings=data.get("warnings", []),
         sessions_rotated=data.get("sessions_rotated"),
+        api_tokens_revoked=data.get("api_tokens_revoked"),
     )
 
 
@@ -1228,6 +1231,26 @@ def orchestrate_partial_restore(
             except Exception:  # never fail the restore over this; make it visible instead
                 logger.exception("Session token rotation failed after partial restore %s", run.run_id)
                 run.warnings.append(gettext("admin.backup.partial_restore.results.sessions_rotation_failed"))
+
+            # A restore revokes every API token (decision 20261222-0930).
+            from sqlalchemy import update
+
+            from ...extensions import db
+            from ..api.models import ApiToken
+
+            try:
+                try:
+                    result = db.session.execute(
+                        update(ApiToken).where(ApiToken.revoked_at.is_(None)).values(revoked_at=datetime.now(UTC))
+                    )
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+                    raise
+                run.api_tokens_revoked = result.rowcount
+            except Exception:  # never fail the restore over this; make it visible instead
+                logger.exception("API token revocation failed after partial restore %s", run.run_id)
+                run.warnings.append(gettext("admin.backup.partial_restore.results.api_tokens_revocation_failed"))
 
         save_run_state(run, state_dir=state_dir)
 
