@@ -299,7 +299,7 @@ ships its own tests (constitution III).
 - [x] Task 4: The `create_api_app()` factory and health endpoint (10 tests pass)
 - [x] Task 5: Risk schemas, `GET /risks/{id}` and `GET /risk-reference` (6 tests pass; also fixed create_api_app to import every apps/*/models so mappers configure)
 - [x] Task 6: The `GET /risks` list endpoint (13 tests pass; query parameters are validated before the token, so bad parameters give 422 even without a token)
-- [ ] Task 7: Per-token rate limit and access log
+- [x] Task 7: Per-token rate limit and access log (4 tests pass; limits checked inside require_api_token with the limiter's storage instead of a key function, because flask-limiter decorators run before the token is known; Task 11 must document PROXY_FIX_ENABLED for the api service)
 - [ ] Task 8: Admin token UI
 - [ ] Task 9: Compose service and nginx routing
 - [ ] Task 10: Restore revokes all API tokens

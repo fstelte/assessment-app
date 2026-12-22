@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
+import time
 
 import sqlalchemy as sa
-from flask import Flask, jsonify, request
+from flask import Flask, g, jsonify, request
 from flask_smorest import Api
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -109,6 +110,29 @@ def create_api_app(settings: Settings | None = None) -> Flask:
             return api.handle_http_exception(error)
         app.logger.exception("unhandled api error")
         return jsonify({"code": 500, "status": "Internal Server Error"}), 500
+
+    @app.before_request
+    def start_timer():
+        # A reused app context (tests) would otherwise leak the previous request's token.
+        g.pop("api_token", None)
+        g.pop("api_auth_failure", None)
+        g.api_request_started = time.perf_counter()
+
+    @app.after_request
+    def access_log(response):
+        if request.path != f"{API_PREFIX}/health":  # container healthcheck every 10s
+            token = g.get("api_token")
+            started = g.get("api_request_started", time.perf_counter())
+            app.logger.info(
+                "api request method=%s path=%s status=%s prefix=%s reason=%s duration_ms=%d",
+                request.method,
+                request.path,
+                response.status_code,
+                token.token_prefix if token else "-",
+                g.get("api_auth_failure", "-"),
+                (time.perf_counter() - started) * 1000,
+            )
+        return response
 
     @app.after_request
     def security_headers(response):
