@@ -1997,7 +1997,8 @@
       },
       "link_risk_management": "Risicobeheer",
       "link_recovery_options": "Waarden voor MTD, RTO, RPO en MASL",
-      "link_ssp_options": "SSP-lijsten"
+      "link_ssp_options": "SSP-lijsten",
+      "link_api_tokens": "API-tokens"
     },
     "backup": {
       "nav_link": "Back-up & herstel",
@@ -2609,6 +2610,68 @@
         "deactivated_instead": "\"{name}\" wordt door {count} SSP('s) gebruikt en is daarom gedeactiveerd in plaats van verwijderd.",
         "deleted": "\"{name}\" verwijderd."
       }
+    },
+    "api_tokens": {
+      "page": {
+        "title": "API-tokens",
+        "subtitle": "Bearer-tokens voor de alleen-lezen API. Een token wordt alleen bij het aanmaken getoond en verloopt altijd.",
+        "back": "Terug naar beheer"
+      },
+      "info": {
+        "heading": "API-toegang",
+        "base_url": "Basis-URL van de API",
+        "docs": "Documentatie (Swagger UI)",
+        "exposure": "Een token met risk:read kan elk risico in de risicowerkruimte lezen, inclusief de namen en e-mailadressen van behandeleigenaren en goedkeurders."
+      },
+      "new_token": {
+        "notice": "Nieuw token: kopieer het nu. Het wordt niet opnieuw getoond."
+      },
+      "form": {
+        "heading": "Token aanmaken",
+        "name": "Naam",
+        "name_placeholder": "bijv. Power BI-risicodashboard",
+        "lifetime": "Geldig voor",
+        "scopes": "Scopes",
+        "submit": "Token aanmaken"
+      },
+      "lifetime": {
+        "1h": "1 uur",
+        "1d": "1 dag",
+        "7d": "7 dagen",
+        "30d": "30 dagen",
+        "90d": "90 dagen"
+      },
+      "scope": {
+        "risk_read": "Items in de risicowerkruimte lezen"
+      },
+      "table": {
+        "name": "Naam",
+        "prefix": "Token",
+        "scopes": "Scopes",
+        "created_by": "Aangemaakt door",
+        "created": "Aangemaakt",
+        "expires": "Verloopt",
+        "last_used": "Laatst gebruikt",
+        "status": "Status",
+        "actions": "Acties",
+        "deleted_user": "Verwijderde gebruiker",
+        "never": "Nooit"
+      },
+      "status": {
+        "active": "Actief",
+        "expired": "Verlopen",
+        "revoked": "Ingetrokken"
+      },
+      "actions": {
+        "revoke": "Intrekken",
+        "revoke_confirm": "Het token \"{name}\" intrekken? Clients die het gebruiken verliezen direct de toegang."
+      },
+      "flash": {
+        "created": "Het API-token is aangemaakt.",
+        "revoked": "Het API-token is ingetrokken.",
+        "invalid": "Het token is niet aangemaakt: vul een naam in en kies een geldige geldigheidsduur en minstens één scope."
+      },
+      "empty": "Nog geen API-tokens."
     }
   },
   "roles": {
