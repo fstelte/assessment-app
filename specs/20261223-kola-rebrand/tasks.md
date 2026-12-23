@@ -1,6 +1,6 @@
 ---
 feature: kola-rebrand
-status: planned
+status: implemented
 created: 2026-12-23
 chunk_size: adaptive
 total_tasks: 5
@@ -205,9 +205,30 @@ Design: [design.md](design.md). Decisions: `20261223-0900` … `20261223-0920` i
   - renaming the MFA issuer, API title and README
   - applying the guide's copy rules
 
+## Outcome
+
+- **Dashboard headers (added after Task 5, commit 7ffb6c7):** the BIA, BIA
+  context, CSA, DPIA, Incident, Maturity and Threat headers share the Kola
+  `--hero-*` variables. The Risk dashboard header and the dark cards below
+  the headers still use hard-coded colours.
+- **Full test suite not completed.** The run was stopped after about 70 minutes
+  at the engineer's request; a full run takes an estimated 4.5 hours. Targeted
+  suites pass: `test_tailwind_build`, `test_kola_branding`,
+  `test_translation_keys`.
+- **Failures that predate this feature** (they fail the same way on
+  commit 35f37eb, before the Kola changes):
+  - `test_bia_forms.py`: 3 tests
+  - `test_bia_routes.py`: 5 tests
+  - `test_threat_routes.py`: 19 tests (`DetachedInstanceError` on `admin_user`)
+  - `test_auth_login_audit.py`: 1 test; `test_auth_mfa.py`: 2 tests;
+    `test_no_eager_translations.py`: 1 test
+
+  Likely common cause: tests write to the real `C:\backups\logs\audit.log`
+  and fail to rotate it, which also makes the suite very slow.
+
 ## Progress
 - [x] Task 1: Move brand assets
 - [x] Task 2: Kola tokens, fonts and semantic variables
 - [x] Task 3: Palette remap and primary-button rule
 - [x] Task 4: Logo, favicons and rename
-- [ ] Task 5: Docs, release notes and clean-up
+- [x] Task 5: Docs, release notes and clean-up

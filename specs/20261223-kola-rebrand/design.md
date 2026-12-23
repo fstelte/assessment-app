@@ -1,6 +1,6 @@
 ---
 feature: kola-rebrand
-status: planned
+status: implemented
 created: 2026-12-23
 branch: 20261222-082115-description-create-api
 decisions:
