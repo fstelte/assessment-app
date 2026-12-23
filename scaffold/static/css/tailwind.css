@@ -187,6 +187,13 @@
     --color-info: var(--info);
     --focus-ring: var(--focus);
     --shadow-soft: var(--elevation-raised);
+
+    /* Dashboard headers: a dark Kola banner in both themes, because their
+       text uses white utilities. Fixed values, not the theme tokens. */
+    --hero-bg: linear-gradient(130deg, #3a201a, #2f2540 60%, #3b3357);
+    --hero-ink: #fbf5f2;
+    --hero-accent: #ff9142;
+    --hero-line: rgb(255 255 255 / 0.08);
   }
 
   h1, h2, h3 {

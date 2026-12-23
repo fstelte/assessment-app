@@ -50,6 +50,29 @@ def test_white_text_on_primary_buttons_becomes_on_brand():
     assert rule and ".bg-primary-600" in rule.group(1)
 
 
+def test_app_css_defines_the_kola_dashboard_header():
+    css = APP_CSS.read_text(encoding="utf-8")
+    for name in ("--hero-bg", "--hero-ink", "--hero-accent", "--hero-line"):
+        assert f"{name}:" in css, name
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "bia/templates/bia/dashboard.html",
+        "bia/templates/bia/context_detail.html",
+        "csa/templates/csa/dashboard.html",
+        "dpia/templates/dpia/dashboard.html",
+        "incident/templates/incident/dashboard.html",
+        "maturity/templates/maturity/index.html",
+        "threat/templates/threat/dashboard.html",
+    ],
+)
+def test_dashboard_headers_use_the_kola_header(template):
+    html = (APP_CSS.parents[2] / "apps" / template).read_text(encoding="utf-8")
+    assert "background: var(--hero-bg);" in html
+
+
 def test_every_referenced_palette_variable_is_defined():
     # Aliases such as --color-gray-800: var(--color-slate-800) need their target in the build.
     css = APP_CSS.read_text(encoding="utf-8")

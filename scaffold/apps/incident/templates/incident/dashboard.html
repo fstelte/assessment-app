@@ -9,25 +9,22 @@
   gap: 2rem;
 }
 .incident-hero {
-  background: linear-gradient(130deg, rgba(220, 38, 38, 0.9), rgba(185, 28, 28, 0.95));
+  background: var(--hero-bg);
+  border: 1px solid var(--hero-line);
+  border-top: 3px solid var(--hero-accent);
   border-radius: 1.5rem;
   padding: clamp(1.75rem, 4vw, 2.5rem);
-  box-shadow: 0 1.25rem 3rem rgba(15, 23, 42, 0.25);
-  color: #fff;
+  box-shadow: none;
+  color: var(--hero-ink);
   position: relative;
   overflow: hidden;
-}
-body[data-theme="dark"] .incident-hero {
-  background: linear-gradient(130deg, rgba(220, 38, 38, 0.6), rgba(185, 28, 28, 0.7));
-  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 .incident-hero::after {
   content: "";
   position: absolute;
   width: 320px;
   height: 320px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 65%);
+  background: radial-gradient(circle, rgba(255, 145, 66, 0.14), transparent 65%);
   right: -80px;
   top: -60px;
   filter: blur(4px);
