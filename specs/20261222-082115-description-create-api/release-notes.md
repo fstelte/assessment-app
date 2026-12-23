@@ -13,6 +13,12 @@ Version `2026.12.4`.
 - **Swagger UI.** The API is described in OpenAPI. Browse it at `/api/v1/docs`, or
   download `/api/v1/openapi.json` to generate a client.
 - **Read-only.** The API cannot create, change or delete anything.
+- **The app is now called Kola.** The browser tab, navigation and sign-in page show the
+  Kola name and logo, with Kola favicons. Colours follow the Kola brand: warm dark
+  surfaces, orange primary buttons with dark text, and Kola status colours. Headings use
+  Space Grotesk and body text Inter, both served by the app itself. Dark stays the
+  default; light can still be chosen in the profile. The MFA issuer name, API title and
+  configuration are unchanged, so existing authenticator entries keep working.
 - **Its own container.** The API runs as the `api` service, from the same image as the
   app. It is off until an operator turns it on.
 
