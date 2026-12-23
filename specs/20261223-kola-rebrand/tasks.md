@@ -58,7 +58,8 @@ Design: [design.md](design.md). Decisions: `20261223-0900` … `20261223-0920` i
     danger/warning/success/info`, `--focus-ring` and `--shadow-soft` to Kola
     tokens (table in design.md).
   - Kola `:focus-visible` outline and the `prefers-reduced-motion` rule.
-  - Rebuild `app.css` with `scaffold/tailwind_cli.py`.
+  - Rebuild `app.css` with `scaffold/tailwind_cli.py ... --minify` (the build
+    tests expect minified output).
   - Extend `tests/test_tailwind_build.py`: the built `app.css` contains an
     `@font-face` for `Inter` and for `Space Grotesk` (with `../fonts/` URLs) and
     the Kola dark page colour `#1c0d0a` (constitution III).
@@ -206,7 +207,7 @@ Design: [design.md](design.md). Decisions: `20261223-0900` … `20261223-0920` i
 
 ## Progress
 - [x] Task 1: Move brand assets
-- [ ] Task 2: Kola tokens, fonts and semantic variables
+- [x] Task 2: Kola tokens, fonts and semantic variables
 - [ ] Task 3: Palette remap and primary-button rule
 - [ ] Task 4: Logo, favicons and rename
 - [ ] Task 5: Docs, release notes and clean-up
