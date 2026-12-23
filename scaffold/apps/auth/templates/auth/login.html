@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ _('auth.login.title') }}{% endblock %}
+{% block title %}{{ _('auth.login.title') }} · {{ _('app.title') }}{% endblock %}
 {% block main_container_class %}w-full p-0{% endblock %}
 
 {% block content %}
@@ -27,6 +27,7 @@
         <div class="bg-[var(--color-card)] border border-[var(--color-border)] rounded-2xl shadow-card overflow-hidden w-full max-w-sm">
             <div class="p-6 sm:p-8">
                 <div class="text-center mb-6">
+                    <img class="mx-auto mb-4" src="{{ url_for('static', filename='brand/kola-logo-donker.svg') }}" alt="{{ _('app.navigation.brand') }}" width="140" height="60">
                     <h1 class="text-xl font-bold mb-1">{{ _('auth.login.heading') }}</h1>
                     <p class="text-[var(--color-muted)] text-sm">{{ _('app.home.subtitle') }}</p>
                 </div>

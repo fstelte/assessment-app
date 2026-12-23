@@ -209,5 +209,5 @@ Design: [design.md](design.md). Decisions: `20261223-0900` … `20261223-0920` i
 - [x] Task 1: Move brand assets
 - [x] Task 2: Kola tokens, fonts and semantic variables
 - [x] Task 3: Palette remap and primary-button rule
-- [ ] Task 4: Logo, favicons and rename
+- [x] Task 4: Logo, favicons and rename
 - [ ] Task 5: Docs, release notes and clean-up

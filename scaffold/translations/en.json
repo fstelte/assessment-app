@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "Assessment Platform",
+    "title": "Kola",
     "footer": {
       "version": "Version {version}",
       "built_by": "Built by {author}",
@@ -9,7 +9,7 @@
       "license_prefix": "License Prefix"
     },
     "navigation": {
-      "brand": "Assessment Platform",
+      "brand": "Kola",
       "home": "Home",
       "bia": "BIA",
       "profile": "Profile",
@@ -2054,7 +2054,7 @@
     "pages": {
       "changelog": {
         "title": "Change log",
-        "intro": "Track feature updates and fixes delivered to the assessment platform.",
+        "intro": "Track feature updates and fixes delivered to Kola.",
         "updated": "Last updated {date}",
         "archive_note": "For earlier milestones see docs/history.md in the repository.",
         "entries": {

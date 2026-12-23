@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "Assessment Platform",
+    "title": "Kola",
     "footer": {
       "version": "Versie {version}",
       "built_by": "Gemaakt door {author}",
@@ -9,7 +9,7 @@
       "license_prefix": "Licentie Prefix"
     },
     "navigation": {
-      "brand": "Assessment Platform",
+      "brand": "Kola",
       "home": "Start",
       "created": "Authenticatiemethode {name} aangemaakt.",
       "profile": "Profiel",
@@ -2323,7 +2323,7 @@
     "pages": {
       "changelog": {
         "title": "Wijzigingslog",
-        "intro": "Volg de nieuwste functies en fixes voor het assessmentplatform.",
+        "intro": "Volg de nieuwste functies en fixes voor Kola.",
         "updated": "Laatst bijgewerkt {date}",
         "archive_note": "Voor eerdere mijlpalen zie docs/history.md in de repository.",
         "entries": {
