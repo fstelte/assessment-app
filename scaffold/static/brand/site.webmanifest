@@ -1,0 +1,11 @@
+{
+  "name": "Kola",
+  "short_name": "Kola",
+  "icons": [
+    { "src": "kola-icoon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "kola-icoon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "theme_color": "#e8762b",
+  "background_color": "#1c0d0a",
+  "display": "browser"
+}

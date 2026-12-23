@@ -205,7 +205,7 @@ Design: [design.md](design.md). Decisions: `20261223-0900` … `20261223-0920` i
   - applying the guide's copy rules
 
 ## Progress
-- [ ] Task 1: Move brand assets
+- [x] Task 1: Move brand assets
 - [ ] Task 2: Kola tokens, fonts and semantic variables
 - [ ] Task 3: Palette remap and primary-button rule
 - [ ] Task 4: Logo, favicons and rename
