@@ -12,40 +12,100 @@
 @font-face { font-family: "Inter"; src: url("../fonts/Inter-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Space Grotesk"; src: url("../fonts/SpaceGrotesk-Variable.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
 
+/* Kola palette remap (decision 20261223-0900). Templates keep Tailwind palette
+   names, but each name now renders a Kola colour, tuned for the dark theme:
+     slate, gray                    -> Kola neutrals (brown/lila)
+     primary, indigo, purple, pink  -> brand orange
+     red, rose                      -> danger
+     yellow, amber, orange          -> warning
+     green, emerald, teal           -> success
+     blue, sky, cyan                -> info (lila-blue)
+   So `bg-indigo-600` is orange. See docs/ui_styleguide.md. */
 @theme {
-  --color-primary-50: #eef2ff;
-  --color-primary-100: #e0e7ff;
-  --color-primary-200: #c7d2fe;
-  --color-primary-300: #a5b4fc;
-  --color-primary-400: #818cf8;
-  --color-primary-500: #6366f1;
-  --color-primary-600: #4f46e5;
-  --color-primary-700: #4338ca;
-  --color-primary-800: #3730a3;
-  --color-primary-900: #312e81;
+  --color-slate-50: #fbf5f2;
+  --color-slate-100: #f3e9e5;
+  --color-slate-200: #e6d6d0;
+  --color-slate-300: #c9b4ad;
+  --color-slate-400: #a38a82;
+  --color-slate-500: #968079; /* muted text: 4.6:1 on slate-900 */
+  --color-slate-600: #6b5450;
+  --color-slate-700: #523830;
+  --color-slate-800: #3a201a;
+  --color-slate-900: #2b1410;
+  --color-slate-950: #1c0d0a;
 
-  --color-accent-50: #ecfeff;
-  --color-accent-100: #cffafe;
-  --color-accent-200: #a5f3fc;
-  --color-accent-300: #67e8f9;
-  --color-accent-400: #22d3ee;
-  --color-accent-500: #06b6d4;
-  --color-accent-600: #0891b2;
-  --color-accent-700: #0e7490;
-  --color-accent-800: #155e75;
-  --color-accent-900: #164e63;
+  --color-primary-50: #fff4ec;
+  --color-primary-100: #ffe6d3;
+  --color-primary-200: #ffcca6;
+  --color-primary-300: #ffb27a;
+  --color-primary-400: #ffa868;
+  --color-primary-500: #ff9c55;
+  --color-primary-600: #ff9142;
+  --color-primary-700: #e8762b;
+  --color-primary-800: #a3440f;
+  --color-primary-900: #8a3a17;
+  --color-primary-950: #4a1f0c;
 
-  --color-surface-50: #f8fafc;
-  --color-surface-100: #f1f5f9;
-  --color-surface-200: #e2e8f0;
-  --color-surface-300: #cbd5f5;
-  --color-surface-400: #94a3b8;
-  --color-surface-500: #64748b;
-  --color-surface-600: #475569;
-  --color-surface-700: #334155;
-  --color-surface-800: #1e293b;
-  --color-surface-900: #0f172a;
-  --color-surface-950: #020617;
+  --color-red-50: #fdeae8;
+  --color-red-100: #fbd5d1;
+  --color-red-200: #ffc8c2;
+  --color-red-300: #ffb0a8;
+  --color-red-400: #f4877c;
+  --color-red-500: #e5574b;
+  --color-red-600: #b42318;
+  --color-red-700: #921c13;
+  --color-red-800: #74180f;
+  --color-red-900: #571c17;
+  --color-red-950: #3a100c;
+
+  --color-yellow-50: #fff8e1;
+  --color-yellow-100: #ffefc2;
+  --color-yellow-200: #ffe299;
+  --color-yellow-300: #ffd36b;
+  --color-yellow-400: #f5bd3d;
+  --color-yellow-500: #c98c0a;
+  --color-yellow-600: #8f6300;
+  --color-yellow-700: #704b00;
+  --color-yellow-800: #5a3d06;
+  --color-yellow-900: #46340a;
+  --color-yellow-950: #2e2206;
+
+  --color-green-50: #e0f2e8;
+  --color-green-100: #c4e8d4;
+  --color-green-200: #a9e2c3;
+  --color-green-300: #8fdcb2;
+  --color-green-400: #5fc48f;
+  --color-green-500: #2f9e66;
+  --color-green-600: #17663f;
+  --color-green-700: #145535;
+  --color-green-800: #11452c;
+  --color-green-900: #173a29;
+  --color-green-950: #0d2419;
+
+  --color-blue-50: #f1eefd;
+  --color-blue-100: #e6e2f6;
+  --color-blue-200: #cfc6fa;
+  --color-blue-300: #b3a6f2;
+  --color-blue-400: #9483e6;
+  --color-blue-500: #7563d3;
+  --color-blue-600: #45349a;
+  --color-blue-700: #3d2f8a;
+  --color-blue-800: #3b3357;
+  --color-blue-900: #2c2645;
+  --color-blue-950: #1e1a30;
+
+  /* Aliases: every shade of these palettes follows its Kola scale above. */
+  --color-gray-50: var(--color-slate-50); --color-gray-100: var(--color-slate-100); --color-gray-200: var(--color-slate-200); --color-gray-300: var(--color-slate-300); --color-gray-400: var(--color-slate-400); --color-gray-500: var(--color-slate-500); --color-gray-600: var(--color-slate-600); --color-gray-700: var(--color-slate-700); --color-gray-800: var(--color-slate-800); --color-gray-900: var(--color-slate-900); --color-gray-950: var(--color-slate-950);
+  --color-indigo-50: var(--color-primary-50); --color-indigo-100: var(--color-primary-100); --color-indigo-200: var(--color-primary-200); --color-indigo-300: var(--color-primary-300); --color-indigo-400: var(--color-primary-400); --color-indigo-500: var(--color-primary-500); --color-indigo-600: var(--color-primary-600); --color-indigo-700: var(--color-primary-700); --color-indigo-800: var(--color-primary-800); --color-indigo-900: var(--color-primary-900); --color-indigo-950: var(--color-primary-950);
+  --color-purple-50: var(--color-primary-50); --color-purple-100: var(--color-primary-100); --color-purple-200: var(--color-primary-200); --color-purple-300: var(--color-primary-300); --color-purple-400: var(--color-primary-400); --color-purple-500: var(--color-primary-500); --color-purple-600: var(--color-primary-600); --color-purple-700: var(--color-primary-700); --color-purple-800: var(--color-primary-800); --color-purple-900: var(--color-primary-900); --color-purple-950: var(--color-primary-950);
+  --color-pink-50: var(--color-primary-50); --color-pink-100: var(--color-primary-100); --color-pink-200: var(--color-primary-200); --color-pink-300: var(--color-primary-300); --color-pink-400: var(--color-primary-400); --color-pink-500: var(--color-primary-500); --color-pink-600: var(--color-primary-600); --color-pink-700: var(--color-primary-700); --color-pink-800: var(--color-primary-800); --color-pink-900: var(--color-primary-900); --color-pink-950: var(--color-primary-950);
+  --color-rose-50: var(--color-red-50); --color-rose-100: var(--color-red-100); --color-rose-200: var(--color-red-200); --color-rose-300: var(--color-red-300); --color-rose-400: var(--color-red-400); --color-rose-500: var(--color-red-500); --color-rose-600: var(--color-red-600); --color-rose-700: var(--color-red-700); --color-rose-800: var(--color-red-800); --color-rose-900: var(--color-red-900); --color-rose-950: var(--color-red-950);
+  --color-amber-50: var(--color-yellow-50); --color-amber-100: var(--color-yellow-100); --color-amber-200: var(--color-yellow-200); --color-amber-300: var(--color-yellow-300); --color-amber-400: var(--color-yellow-400); --color-amber-500: var(--color-yellow-500); --color-amber-600: var(--color-yellow-600); --color-amber-700: var(--color-yellow-700); --color-amber-800: var(--color-yellow-800); --color-amber-900: var(--color-yellow-900); --color-amber-950: var(--color-yellow-950);
+  --color-orange-50: var(--color-yellow-50); --color-orange-100: var(--color-yellow-100); --color-orange-200: var(--color-yellow-200); --color-orange-300: var(--color-yellow-300); --color-orange-400: var(--color-yellow-400); --color-orange-500: var(--color-yellow-500); --color-orange-600: var(--color-yellow-600); --color-orange-700: var(--color-yellow-700); --color-orange-800: var(--color-yellow-800); --color-orange-900: var(--color-yellow-900); --color-orange-950: var(--color-yellow-950);
+  --color-emerald-50: var(--color-green-50); --color-emerald-100: var(--color-green-100); --color-emerald-200: var(--color-green-200); --color-emerald-300: var(--color-green-300); --color-emerald-400: var(--color-green-400); --color-emerald-500: var(--color-green-500); --color-emerald-600: var(--color-green-600); --color-emerald-700: var(--color-green-700); --color-emerald-800: var(--color-green-800); --color-emerald-900: var(--color-green-900); --color-emerald-950: var(--color-green-950);
+  --color-teal-50: var(--color-green-50); --color-teal-100: var(--color-green-100); --color-teal-200: var(--color-green-200); --color-teal-300: var(--color-green-300); --color-teal-400: var(--color-green-400); --color-teal-500: var(--color-green-500); --color-teal-600: var(--color-green-600); --color-teal-700: var(--color-green-700); --color-teal-800: var(--color-green-800); --color-teal-900: var(--color-green-900); --color-teal-950: var(--color-green-950);
+  --color-sky-50: var(--color-blue-50); --color-sky-100: var(--color-blue-100); --color-sky-200: var(--color-blue-200); --color-sky-300: var(--color-blue-300); --color-sky-400: var(--color-blue-400); --color-sky-500: var(--color-blue-500); --color-sky-600: var(--color-blue-600); --color-sky-700: var(--color-blue-700); --color-sky-800: var(--color-blue-800); --color-sky-900: var(--color-blue-900); --color-sky-950: var(--color-blue-950);
+  --color-cyan-50: var(--color-blue-50); --color-cyan-100: var(--color-blue-100); --color-cyan-200: var(--color-blue-200); --color-cyan-300: var(--color-blue-300); --color-cyan-400: var(--color-blue-400); --color-cyan-500: var(--color-blue-500); --color-cyan-600: var(--color-blue-600); --color-cyan-700: var(--color-blue-700); --color-cyan-800: var(--color-blue-800); --color-cyan-900: var(--color-blue-900); --color-cyan-950: var(--color-blue-950);
 
   --font-sans: "Inter", system-ui, sans-serif;
   --font-display: "Space Grotesk", system-ui, sans-serif;
@@ -160,6 +220,13 @@
   a:hover {
     text-decoration: underline;
   }
+}
+
+/* Primary buttons are `bg-primary-600 text-white`. White on Kola orange fails
+   contrast, so text on the orange shades becomes dark brown (decision
+   20261223-0920). Unlayered, so it wins over the text-white utility. */
+.text-white:is(.bg-primary-500, .bg-primary-600, .bg-primary-700, .bg-indigo-500, .bg-indigo-600, .bg-indigo-700) {
+  color: var(--on-brand);
 }
 
 @media (prefers-reduced-motion: reduce) {
