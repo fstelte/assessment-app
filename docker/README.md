@@ -38,6 +38,8 @@ The entrypoint script waits for the database container, ensures the database exi
 
 - PostgreSQL 18+ images changed their data directory layout. The compose files now mount the volume at `/var/lib/postgresql` and explicitly set `PGDATA=/var/lib/postgresql/data/pgdata`. If you are upgrading an existing named volume from PostgreSQL ≤17, move the contents of the volume into a `data/pgdata` subdirectory (for example with `docker run --rm -v postgres-data:/var/lib/postgresql alpine sh -c "set -eu; mkdir -p /var/lib/postgresql/data/pgdata; for entry in /var/lib/postgresql/*; do [ \"$entry\" = /var/lib/postgresql/data ] && continue; [ \"$entry\" = /var/lib/postgresql/data/pgdata ] && continue; mv \"$entry\" /var/lib/postgresql/data/pgdata/; done"`). This avoids `initdb` complaints about non-empty directories (e.g. `lost+found`).
 
+- Read-only API: the `api` service runs the REST API from the same image. It is off by default. Add `api` to `COMPOSE_PROFILES` and start compose with `--env-file .env.production`, because the service takes its settings from `${...}` values instead of an `env_file`. It publishes no port; the gateway sends `/api/v1/` to it. See "Read-only API" in `docs/deployment.md`.
+
 - Maintenance mode: the `gateway` service (Nginx) proxies traffic to the Flask container and serves a generated maintenance page if the backend or database is unavailable. Adjust the template in `docker/templates/maintenance.html.tmpl` and control the contact details via `MAINTENANCE_CONTACT_EMAIL`, `MAINTENANCE_CONTACT_LABEL`, and `MAINTENANCE_CONTACT_LINK` in `.env.production`.
 
 #### Gateway configuration choices

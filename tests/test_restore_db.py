@@ -77,16 +77,69 @@ def test_rotation_failure_is_reported_not_raised(monkeypatch):
     assert result["status"] == "failed" and "error" in result
 
 
-def test_process_backup_rotates_after_restore(sqlite_db, monkeypatch):
+def test_process_backup_rotates_and_revokes_after_restore(sqlite_db, monkeypatch):
     path, uri = sqlite_db
     order: list[str] = []
     monkeypatch.setattr(restore_db, "restore_sqlite", lambda *a: order.append("restore"))
     monkeypatch.setattr(
         restore_db, "rotate_session_tokens", lambda u: order.append("rotate") or {"status": "rotated", "users": 0}
     )
+    monkeypatch.setattr(
+        restore_db, "revoke_api_tokens", lambda u: order.append("revoke") or {"status": "revoked", "tokens": 2}
+    )
 
-    assert restore_db.process_backup(uri, path) == {"status": "rotated", "users": 0}
-    assert order == ["restore", "rotate"]
+    assert restore_db.process_backup(uri, path) == (
+        {"status": "rotated", "users": 0}, {"status": "revoked", "tokens": 2}
+    )
+    assert order == ["restore", "rotate", "revoke"]
+
+
+# --- A restore revokes every API token (decision 20261222-0930, Task 10) ---
+
+
+def test_sqlite_active_api_tokens_are_revoked(sqlite_db):
+    path, uri = sqlite_db
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE api_tokens (id INTEGER PRIMARY KEY, revoked_at DATETIME)")
+        conn.executemany(
+            "INSERT INTO api_tokens (revoked_at) VALUES (?)", [(None,), (None,), ("2026-01-01 00:00:00.000000",)]
+        )
+
+    assert restore_db.revoke_api_tokens(uri) == {"status": "revoked", "tokens": 2}
+    with sqlite3.connect(path) as conn:
+        rows = [r[0] for r in conn.execute("SELECT revoked_at FROM api_tokens ORDER BY id")]
+    assert all(rows) and rows[2] == "2026-01-01 00:00:00.000000"  # already revoked: left as it was
+
+
+def test_backup_without_api_tokens_table_is_skipped(sqlite_db):
+    path, uri = sqlite_db
+    with sqlite3.connect(path) as conn:  # a backup from before migration 20261222_0001
+        conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
+
+    assert restore_db.revoke_api_tokens(uri) == {"status": "skipped", "reason": "no api_tokens table"}
+
+
+def test_postgres_revokes_api_tokens(monkeypatch):
+    calls: list[str] = []
+
+    def fake_run(cmd, **kwargs):
+        sql = cmd[-1]
+        calls.append(sql)
+        out = "1\n" if "information_schema" in sql else "3\n"
+        return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+
+    monkeypatch.setattr(restore_db.subprocess, "run", fake_run)
+    assert restore_db.revoke_api_tokens("postgresql+psycopg://u:p@db/app") == {"status": "revoked", "tokens": 3}
+    assert "revoked_at IS NULL" in calls[-1]
+
+
+def test_api_token_revocation_failure_is_reported_not_raised(monkeypatch):
+    def failing_run(cmd, **kwargs):
+        raise subprocess.CalledProcessError(2, cmd, stderr="connection refused")
+
+    monkeypatch.setattr(restore_db.subprocess, "run", failing_run)
+    result = restore_db.revoke_api_tokens("postgresql://u:p@db/app")
+    assert result["status"] == "failed" and "error" in result
 
 
 # --- Password stays out of argv, logs and error text (decision 20261125-0753, Task 1) ---

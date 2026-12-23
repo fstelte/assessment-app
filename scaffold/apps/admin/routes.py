@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 import json
 from pathlib import Path
 
@@ -17,6 +17,7 @@ from flask import (
     abort,
     current_app,
     flash,
+    make_response,
     redirect,
     render_template,
     request,
@@ -2830,6 +2831,8 @@ def partial_restore_execute():
             "sessions_kept_user_id": (
                 completed_run.initiated_by_user_id if completed_run.sessions_rotated is not None else None
             ),
+            # A restore revokes every API token (decision 20261222-0930).
+            "api_tokens_revoked": completed_run.api_tokens_revoked,
         },
     )
     db.session.commit()
@@ -2970,6 +2973,116 @@ def scim_token_delete(token_id: int):
     db.session.commit()
     flash(_("admin.scim.tokens.flash.deleted"), "info")
     return redirect(url_for("admin.scim_tokens"))
+
+
+# ---------------------------------------------------------------------------
+# Read-only API tokens (decisions 20261222-0840 and 20261222-0930)
+# ---------------------------------------------------------------------------
+
+_API_TOKEN_LIFETIMES = {
+    "1h": timedelta(hours=1),
+    "1d": timedelta(days=1),
+    "7d": timedelta(days=7),
+    "30d": timedelta(days=30),
+    "90d": timedelta(days=90),
+}
+
+
+def _api_token_lifetimes() -> dict[str, timedelta]:
+    cap = timedelta(days=current_app.config.get("API_TOKEN_MAX_LIFETIME_DAYS", 90))
+    return {key: value for key, value in _API_TOKEN_LIFETIMES.items() if value <= cap}
+
+
+def _api_token_details(token) -> dict[str, object]:
+    # Never include the raw token.
+    return {
+        "name": token.name,
+        "prefix": token.token_prefix,
+        "scopes": token.scopes,
+        "expires_at": token.expires_at.isoformat(),
+    }
+
+
+def _render_api_tokens(new_token: str | None = None):
+    from ..api.models import API_SCOPES, ApiToken
+
+    tokens = ApiToken.query.order_by(ApiToken.created_at.desc()).all()
+    response = make_response(
+        render_template(
+            "admin/api_tokens.html",
+            tokens=tokens,
+            new_token=new_token,
+            lifetimes=list(_api_token_lifetimes()),
+            scopes=API_SCOPES,
+            api_base_url=request.host_url.rstrip("/") + "/api/v1",
+        )
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.get("/api/tokens")
+@login_required
+@require_fresh_login()
+def api_tokens():
+    _require_admin()
+    return _render_api_tokens()
+
+
+@bp.post("/api/tokens/create")
+@login_required
+@require_fresh_login()
+def api_token_create():
+    _require_admin()
+    from ..api.models import ApiToken
+
+    lifetime = _api_token_lifetimes().get(request.form.get("lifetime", ""))
+    try:
+        if lifetime is None:
+            raise ValueError("unknown lifetime")
+        token, raw_token = ApiToken.issue(
+            name=request.form.get("name", ""),
+            scopes=request.form.getlist("scopes"),
+            lifetime=lifetime,
+            created_by=current_user._get_current_object(),
+        )
+    except ValueError:
+        flash(_("admin.api_tokens.flash.invalid"), "error")
+        return redirect(url_for("admin.api_tokens"))
+
+    db.session.flush()
+    log_event(
+        action="api_token_created",
+        entity_type="ApiToken",
+        entity_id=token.id,
+        details=_api_token_details(token),
+    )
+    db.session.commit()
+    flash(_("admin.api_tokens.flash.created"), "success")
+    return _render_api_tokens(new_token=raw_token)
+
+
+@bp.post("/api/tokens/<int:token_id>/revoke")
+@login_required
+@require_fresh_login()
+def api_token_revoke(token_id: int):
+    _require_admin()
+    from ..api.models import ApiToken
+
+    token = db.session.get(ApiToken, token_id)
+    if token is None:
+        abort(404)
+    token.revoke(current_user._get_current_object())
+    db.session.flush()
+    log_event(
+        action="api_token_revoked",
+        entity_type="ApiToken",
+        entity_id=token.id,
+        details=_api_token_details(token),
+    )
+    db.session.commit()
+    flash(_("admin.api_tokens.flash.revoked"), "info")
+    return redirect(url_for("admin.api_tokens"))
 
 
 @bp.get("/scim/groups")

@@ -99,3 +99,28 @@ def login(client, active_user):
         sess["_fresh"] = True
         sess["login_time"] = datetime.now(UTC).isoformat()
     return active_user
+
+
+def make_api_settings(**overrides) -> Settings:
+    """Settings for the read-only API app (create_api_app) in tests."""
+    values = dict(secret_key="test-secret", database_url="sqlite:///:memory:", redis_url="")
+    values.update(overrides)
+    return Settings(**values)
+
+
+@pytest.fixture
+def api_app():
+    from scaffold import create_api_app
+
+    app = create_api_app(make_api_settings())
+    app.config.update(TESTING=True)
+    with app.app_context():
+        db.create_all()
+        yield app
+        db.session.remove()
+        db.drop_all()
+
+
+@pytest.fixture
+def api_client(api_app):
+    return api_app.test_client()

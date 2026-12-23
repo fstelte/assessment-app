@@ -35,6 +35,43 @@ services:
       - redis
     restart: unless-stopped
 
+  # Read-only API (decisions 20261222-0830, -0900, -0930). Opt-in: add "api" to
+  # COMPOSE_PROFILES. Same image as web, but no env_file (only the settings the
+  # API needs), no published port (reached through the gateway at /api/v1/) and
+  # no migrations (web runs them). The ${...} values are read when compose parses
+  # this file, so start it with --env-file .env.production (docs/deployment.md).
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    profiles: ["api"]
+    command: ["gunicorn", "--no-control-socket", "--bind", "0.0.0.0:8000", "scaffold:create_api_app()"]
+    environment:
+      FLASK_ENV: production
+      DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:-scaffold}:${POSTGRES_PASSWORD:-scaffold}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-scaffold}"
+      API_DATABASE_URL: ${API_DATABASE_URL:-}
+      REDIS_URL: "redis://redis:6379/0"
+      SECRET_KEY: ${SECRET_KEY:-}
+      FIELD_ENCRYPTION_KEYS: ${FIELD_ENCRYPTION_KEYS:-}
+      API_TOKEN_MAX_LIFETIME_DAYS: ${API_TOKEN_MAX_LIFETIME_DAYS:-90}
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-120/minute}
+      API_AUTH_FAIL_RATE_LIMIT: ${API_AUTH_FAIL_RATE_LIMIT:-20/minute}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}
+      PROXY_FIX_ENABLED: ${PROXY_FIX_ENABLED:-true}
+      PROXY_FIX_X_FOR: ${PROXY_FIX_X_FOR:-1}
+      PROXY_FIX_X_PROTO: ${PROXY_FIX_X_PROTO:-1}
+      PROXY_FIX_X_HOST: ${PROXY_FIX_X_HOST:-1}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
+
   gateway:
     image: nginx:1.27-alpine
     depends_on:

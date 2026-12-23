@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Too Many Requests</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+  <link rel="icon" href="{{ url_for('static', filename='brand/favicon.ico') }}" sizes="32x32" />
+  <link rel="icon" href="{{ url_for('static', filename='brand/favicon.svg') }}" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='brand/apple-touch-icon.png') }}" />
 </head>
 <body class="bg-[var(--color-bg)] text-[var(--color-text)] flex items-center justify-center min-h-screen p-4">
   <article class="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl shadow-card max-w-lg w-full p-6" role="alert" aria-live="assertive">

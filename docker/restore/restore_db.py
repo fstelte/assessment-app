@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterable, Optional
 from urllib.parse import unquote, urlparse, urlsplit, urlunparse, urlunsplit
@@ -380,7 +380,49 @@ def rotate_session_tokens(db_uri: str) -> dict:
         return {"status": "failed", "error": str(exc)}
 
 
-def process_backup(db_uri: str, backup_path: Path) -> dict:
+_PG_HAS_API_TOKENS = (
+    "SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema() "
+    "AND table_name = 'api_tokens'"
+)
+_PG_REVOKE_API_TOKENS = (
+    "WITH t AS (UPDATE api_tokens SET revoked_at = now() WHERE revoked_at IS NULL RETURNING 1) "
+    "SELECT count(*) FROM t"
+)
+
+
+def revoke_api_tokens(db_uri: str) -> dict:
+    """Revoke every active API token so no token survives the restore.
+
+    Decision 20261222-0930. Never raises, like rotate_session_tokens; a backup
+    from before migration 20261222_0001 has no api_tokens table and is skipped.
+    """
+    try:
+        if detect_backend(db_uri).startswith("sqlite"):
+            conn = sqlite3.connect(sqlite_target_path(db_uri))
+            try:
+                if not conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'api_tokens'"
+                ).fetchone():
+                    return {"status": "skipped", "reason": "no api_tokens table"}
+                # The format SQLAlchemy uses for DateTime on SQLite (stored as naive UTC).
+                now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S.%f")
+                with conn:
+                    tokens = conn.execute(
+                        "UPDATE api_tokens SET revoked_at = ? WHERE revoked_at IS NULL", (now,)
+                    ).rowcount
+            finally:
+                conn.close()
+        else:
+            pg_uri = normalize_postgres_uri(db_uri)
+            if psql_scalar(pg_uri, _PG_HAS_API_TOKENS) == "0":
+                return {"status": "skipped", "reason": "no api_tokens table"}
+            tokens = int(psql_scalar(pg_uri, _PG_REVOKE_API_TOKENS))
+        return {"status": "revoked", "tokens": tokens}
+    except Exception as exc:
+        return {"status": "failed", "error": str(exc)}
+
+
+def process_backup(db_uri: str, backup_path: Path) -> tuple[dict, dict]:
     backend = detect_backend(db_uri)
     if backend.startswith("sqlite"):
         restore_sqlite(db_uri, backup_path)
@@ -397,7 +439,15 @@ def process_backup(db_uri: str, backup_path: Path) -> dict:
     else:
         log(f"WARNING: session token rotation failed: {rotation['error']}; "
             "rotate tokens manually (docs/deployment.md, 'Sessions after a restore'); a restart does not sign anyone out")
-    return rotation
+    revocation = revoke_api_tokens(db_uri)
+    if revocation["status"] == "revoked":
+        log(f"API tokens revoked: {revocation['tokens']}; admins must issue new ones")
+    elif revocation["status"] == "skipped":
+        log(f"API token revocation skipped: {revocation['reason']}")
+    else:
+        log(f"WARNING: API token revocation failed: {revocation['error']}; "
+            "revoke the tokens on the admin API tokens page")
+    return rotation, revocation
 
 
 def select_candidates(watch_dir: Path) -> list[Path]:
@@ -467,7 +517,7 @@ def main() -> None:
                 try:
                     work_path = decrypt_if_needed(backup)
                     try:
-                        rotation = process_backup(db_uri, work_path)
+                        rotation, revocation = process_backup(db_uri, work_path)
                     finally:
                         if work_path != backup:
                             work_path.unlink(missing_ok=True)
@@ -476,6 +526,7 @@ def main() -> None:
                         "mtime": backup.stat().st_mtime,
                         "completed_at": timestamp(),
                         "session_rotation": rotation,
+                        "api_token_revocation": revocation,
                     }
                     try:
                         backup.unlink()

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('admin.api_tokens.page.title') }}{% endblock %}
+
+{% block content %}
+{% set input_class = "rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50" %}
+{% set badge = "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium" %}
+<div class="mb-4">
+  <a href="{{ url_for('admin.list_users') }}" class="text-xs text-[var(--color-muted)] hover:underline">{{ _('admin.api_tokens.page.back') }}</a>
+  <h1 class="text-2xl font-bold mt-1 mb-1">{{ _('admin.api_tokens.page.title') }}</h1>
+  <p class="text-[var(--color-muted)] mb-0">{{ _('admin.api_tokens.page.subtitle') }}</p>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="mb-4 rounded-md px-4 py-3 text-sm
+      {% if category in ('error', 'danger') %}bg-red-500/15 text-red-400 border border-red-500/30
+      {% elif category == 'success' %}bg-green-500/15 text-green-400 border border-green-500/30
+      {% else %}bg-blue-500/15 text-blue-400 border border-blue-500/30{% endif %}">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+<section class="bg-[var(--color-card)] rounded-lg border border-[var(--color-border)] p-5 mb-6" aria-labelledby="api-info">
+  <h2 id="api-info" class="text-lg font-semibold mb-3">{{ _('admin.api_tokens.info.heading') }}</h2>
+  <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm mb-3">
+    <div>
+      <dt class="text-[var(--color-muted)] mb-1">{{ _('admin.api_tokens.info.base_url') }}</dt>
+      <dd class="font-mono break-all">{{ api_base_url }}</dd>
+    </div>
+    <div>
+      <dt class="text-[var(--color-muted)] mb-1">{{ _('admin.api_tokens.info.docs') }}</dt>
+      <dd class="font-mono break-all">{{ api_base_url }}/docs</dd>
+    </div>
+  </dl>
+  <p class="text-sm text-yellow-300">{{ _('admin.api_tokens.info.exposure') }}</p>
+</section>
+
+{% if new_token %}
+<div class="mb-6 rounded-md px-4 py-4 bg-yellow-500/10 border border-yellow-500/30" role="alert">
+  <p class="text-sm font-semibold text-yellow-300 mb-2">{{ _('admin.api_tokens.new_token.notice') }}</p>
+  <code class="block text-xs text-yellow-200 bg-black/30 rounded p-3 break-all select-all">{{ new_token }}</code>
+</div>
+{% endif %}
+
+<section class="bg-[var(--color-card)] rounded-lg border border-[var(--color-border)] p-5 mb-6" aria-labelledby="api-create">
+  <h2 id="api-create" class="text-lg font-semibold mb-3">{{ _('admin.api_tokens.form.heading') }}</h2>
+  <form method="post" action="{{ url_for('admin.api_token_create') }}" class="flex flex-wrap gap-4 items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="flex-1 min-w-[16rem]">
+      <label for="api-token-name" class="block text-sm font-medium mb-1">{{ _('admin.api_tokens.form.name') }}</label>
+      <input id="api-token-name" name="name" type="text" required maxlength="120" class="w-full {{ input_class }}"
+             placeholder="{{ _('admin.api_tokens.form.name_placeholder') }}">
+    </div>
+    <div>
+      <label for="api-token-lifetime" class="block text-sm font-medium mb-1">{{ _('admin.api_tokens.form.lifetime') }}</label>
+      <select id="api-token-lifetime" name="lifetime" class="{{ input_class }}">
+        {% for key in lifetimes %}
+        <option value="{{ key }}" {% if loop.last %}selected{% endif %}>{{ _('admin.api_tokens.lifetime.' ~ key) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <fieldset>
+      <legend class="block text-sm font-medium mb-1">{{ _('admin.api_tokens.form.scopes') }}</legend>
+      {% for scope in scopes %}
+      <label class="inline-flex items-center gap-2 text-sm mr-3">
+        <input type="checkbox" name="scopes" value="{{ scope }}" checked>
+        <span class="font-mono">{{ scope }}</span>
+        <span class="text-[var(--color-muted)]">{{ _('admin.api_tokens.scope.' ~ scope.replace(':', '_')) }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="inline-flex items-center justify-center font-medium rounded-md px-4 py-2 text-sm bg-primary-600 text-white hover:bg-primary-700">{{ _('admin.api_tokens.form.submit') }}</button>
+  </form>
+</section>
+
+<div class="overflow-x-auto w-full rounded-md border border-[var(--color-border)]">
+  <table class="w-full text-sm text-left border-collapse bg-[var(--color-card)]">
+    <thead class="bg-[var(--color-surface)] border-b border-[var(--color-border)]">
+      <tr>
+        {% for column in ('name', 'prefix', 'scopes', 'created_by', 'created', 'expires', 'last_used', 'status', 'actions') %}
+        <th scope="col" class="px-4 py-3 font-semibold">{{ _('admin.api_tokens.table.' ~ column) }}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-[var(--color-border)]">
+      {% for token in tokens %}
+      <tr>
+        <td class="px-4 py-3">{{ token.name }}</td>
+        <td class="px-4 py-3 font-mono text-xs text-[var(--color-muted)]">{{ token.token_prefix }}…</td>
+        <td class="px-4 py-3 font-mono text-xs">{{ token.scopes | join(', ') }}</td>
+        <td class="px-4 py-3">{{ token.created_by.email if token.created_by else _('admin.api_tokens.table.deleted_user') }}</td>
+        <td class="px-4 py-3 text-[var(--color-muted)]">{{ token.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</td>
+        <td class="px-4 py-3 text-[var(--color-muted)]">{{ token.expires_at.strftime('%Y-%m-%d %H:%M') }} UTC</td>
+        <td class="px-4 py-3 text-[var(--color-muted)]">{{ token.last_used_at.strftime('%Y-%m-%d %H:%M') ~ ' UTC' if token.last_used_at else _('admin.api_tokens.table.never') }}</td>
+        <td class="px-4 py-3">
+          {% if token.revoked_at %}
+          <span class="{{ badge }} bg-red-500/15 text-red-400">{{ _('admin.api_tokens.status.revoked') }}</span>
+          {% elif token.is_expired %}
+          <span class="{{ badge }} bg-gray-500/15 text-[var(--color-muted)]">{{ _('admin.api_tokens.status.expired') }}</span>
+          {% else %}
+          <span class="{{ badge }} bg-green-500/15 text-green-400">{{ _('admin.api_tokens.status.active') }}</span>
+          {% endif %}
+        </td>
+        <td class="px-4 py-3">
+          {% if token.is_active %}
+          <form method="post" action="{{ url_for('admin.api_token_revoke', token_id=token.id) }}"
+                data-confirm="{{ _('admin.api_tokens.actions.revoke_confirm', name=token.name) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="text-xs text-red-400 hover:underline">{{ _('admin.api_tokens.actions.revoke') }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="9" class="px-4 py-6 text-center text-[var(--color-muted)]">{{ _('admin.api_tokens.empty') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+{# The content security policy blocks inline handlers such as onsubmit. #}
+<script nonce="{{ csp_nonce }}">
+document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+  form.addEventListener('submit', function (event) {
+    if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+  });
+});
+</script>
+{% endblock %}

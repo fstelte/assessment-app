@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "Assessment Platform",
+    "title": "Kola",
     "footer": {
       "version": "Version {version}",
       "built_by": "Built by {author}",
@@ -9,7 +9,7 @@
       "license_prefix": "License Prefix"
     },
     "navigation": {
-      "brand": "Assessment Platform",
+      "brand": "Kola",
       "home": "Home",
       "bia": "BIA",
       "profile": "Profile",
@@ -1638,7 +1638,8 @@
         }
       },
       "link_recovery_options": "MTD, RTO, RPO and MASL values",
-      "link_ssp_options": "SSP lists"
+      "link_ssp_options": "SSP lists",
+      "link_api_tokens": "API tokens"
     },
     "backup": {
       "nav_link": "Backup & Restore",
@@ -1785,6 +1786,7 @@
           "skipped_missing_parent": "Rows skipped (missing parent)",
           "cleared_references": "References cleared (parent not restored)",
           "sessions_rotation_failed": "Other users could not be signed out after this restore. Rotate the session tokens manually (see \"Sessions after a restore\" in the deployment guide); a restart does not sign anyone out.",
+          "api_tokens_revocation_failed": "API tokens could not be revoked after this restore. Revoke them on the admin API tokens page.",
           "outcome_restored": "Restored",
           "outcome_skipped": "Skipped",
           "outcome_blocked": "Blocked",
@@ -2052,7 +2054,7 @@
     "pages": {
       "changelog": {
         "title": "Change log",
-        "intro": "Track feature updates and fixes delivered to the assessment platform.",
+        "intro": "Track feature updates and fixes delivered to Kola.",
         "updated": "Last updated {date}",
         "archive_note": "For earlier milestones see docs/history.md in the repository.",
         "entries": {
@@ -2262,6 +2264,68 @@
         "deactivated_instead": "\"{name}\" is used by {count} SSP(s), so it was deactivated instead of deleted.",
         "deleted": "\"{name}\" deleted."
       }
+    },
+    "api_tokens": {
+      "page": {
+        "title": "API tokens",
+        "subtitle": "Bearer tokens for the read-only API. A token is shown only once, when it is created, and always expires.",
+        "back": "Back to admin"
+      },
+      "info": {
+        "heading": "API access",
+        "base_url": "API base URL",
+        "docs": "Documentation (Swagger UI)",
+        "exposure": "A token with risk:read can read every risk in the risk workspace, including the names and email addresses of treatment owners and approvers."
+      },
+      "new_token": {
+        "notice": "New token: copy it now. It will not be shown again."
+      },
+      "form": {
+        "heading": "Create a token",
+        "name": "Name",
+        "name_placeholder": "e.g. Power BI risk dashboard",
+        "lifetime": "Valid for",
+        "scopes": "Scopes",
+        "submit": "Create token"
+      },
+      "lifetime": {
+        "1h": "1 hour",
+        "1d": "1 day",
+        "7d": "7 days",
+        "30d": "30 days",
+        "90d": "90 days"
+      },
+      "scope": {
+        "risk_read": "Read risk workspace items"
+      },
+      "table": {
+        "name": "Name",
+        "prefix": "Token",
+        "scopes": "Scopes",
+        "created_by": "Created by",
+        "created": "Created",
+        "expires": "Expires",
+        "last_used": "Last used",
+        "status": "Status",
+        "actions": "Actions",
+        "deleted_user": "Deleted user",
+        "never": "Never"
+      },
+      "status": {
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "actions": {
+        "revoke": "Revoke",
+        "revoke_confirm": "Revoke the token \"{name}\"? Clients using it lose access immediately."
+      },
+      "flash": {
+        "created": "The API token was created.",
+        "revoked": "The API token was revoked.",
+        "invalid": "The token was not created: enter a name, choose a valid lifetime and at least one scope."
+      },
+      "empty": "No API tokens yet."
     }
   },
   "actions": {

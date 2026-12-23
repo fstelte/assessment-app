@@ -19,3 +19,24 @@ services:
     ports:
       - "5000:5000"
     restart: unless-stopped
+
+  # Read-only API for local development (opt-in: --profile api). There is no
+  # gateway in dev, so it is reached directly at http://localhost:5001/api/v1/.
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    profiles: ["api"]
+    command: flask --app "scaffold:create_api_app()" run --host=0.0.0.0 --port=5001
+    environment:
+      FLASK_ENV: development
+      FLASK_DEBUG: 1
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///instance/scaffold.db}
+    env_file:
+      - ../.env
+    volumes:
+      - ..:/app
+      - ../instance:/app/instance
+    ports:
+      - "5001:5001"
+    restart: unless-stopped

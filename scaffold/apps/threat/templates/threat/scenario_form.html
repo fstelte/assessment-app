@@ -26,7 +26,7 @@
   transition: border-color 0.15s, background 0.15s;
   gap: 0.35rem;
 }
-.stride-option-label:hover { border-color: #6366f1; }
+.stride-option-label:hover { border-color: var(--brand); }
 .stride-select-hidden { display: none; }
 .methodology-option {
   display: inline-flex;
@@ -40,15 +40,11 @@
   transition: border-color 0.15s, background 0.15s, color 0.15s;
   user-select: none;
 }
-.methodology-option:hover { border-color: #6366f1; }
+.methodology-option:hover { border-color: var(--brand); }
 .methodology-option.active {
-  border-color: #6366f1;
-  background: #6366f1;
-  color: #fff;
-}
-body[data-theme="dark"] .methodology-option.active {
-  background: #4f46e5;
-  border-color: #4f46e5;
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 .stride-badge {
   display: inline-block;
@@ -74,7 +70,7 @@ body[data-theme="dark"] .threat-form-panel {
   background: rgba(99, 102, 241, 0.07);
 }
 .controls-item input[type="checkbox"] {
-  accent-color: #6366f1;
+  accent-color: var(--brand);
   flex-shrink: 0;
 }
 </style>
@@ -321,7 +317,7 @@ body[data-theme="dark"] .threat-form-panel {
   function renderStrideLabels() {
     document.querySelectorAll('#stride_multi_grid .stride-option-label[data-stride]').forEach(function(lbl) {
       var val = lbl.dataset.stride;
-      var color = strideColors[val] || '#6366f1';
+      var color = strideColors[val] || '#e8762b';
       if (selectedCategories.has(val)) {
         lbl.style.borderColor = color;
         lbl.style.background = 'rgba(' + hexToRgb(color) + ',0.12)';
@@ -370,8 +366,8 @@ body[data-theme="dark"] .threat-form-panel {
     });
     var active = document.querySelector('.methodology-option[data-method="' + value + '"]');
     if (active) {
-      active.style.background = 'rgba(99,102,241,0.08)';
-      active.style.borderColor = '#6366f1';
+      active.style.background = 'color-mix(in srgb, var(--brand) 12%, transparent)';
+      active.style.borderColor = 'var(--brand)';
       active.style.fontWeight = '600';
     }
     var pastaRow = document.getElementById('pasta_stage_row');

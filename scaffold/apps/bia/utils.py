@@ -143,7 +143,7 @@ def get_impact_color(impact: object | None) -> str:
         5: "bg-red-900 text-white",
     }
     level = get_impact_level(impact)
-    return color_map.get(level, "bg-slate-500 text-white")
+    return color_map.get(level, "bg-slate-600 text-white")
 
 
 def get_cia_impact(

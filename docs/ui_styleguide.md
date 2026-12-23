@@ -2,10 +2,49 @@
 
 The scaffold application uses **Tailwind CSS** (standalone CLI build) with a dark-mode-first design. Bootstrap was removed entirely in release 2026.2.12. The compiled output is `scaffold/static/css/app.css`, generated from `scaffold/static/css/tailwind.css` (see [Tailwind Build](#tailwind-build)).
 
+## Kola brand
+
+The app is called **Kola** and uses the Kola brand colours, fonts and logo. The brand's own guide is [kola-styleguide.md](kola-styleguide.md); this section describes how the app applies it.
+
+### Fonts
+
+- Body text uses **Inter**, headings (`h1`–`h3`) use **Space Grotesk**. Both are self-hosted variable fonts in `scaffold/static/fonts/` (SIL OFL 1.1) and are declared with `@font-face` in `tailwind.css`.
+- HTML exports inline `app.css` without the font files, so they fall back to `system-ui`.
+
+### Theme
+
+- Dark is the default. The `<html>` element gets the `dark` class and `data-theme="dark"`. Users who choose light in their profile (`theme_preference`) get `data-theme="light"`. Visitors who are not signed in always see dark.
+- The Kola tokens (`--page`, `--surface`, `--ink`, `--ink-muted`, `--line`, `--brand`, `--on-brand`, `--link`, `--focus` and the status colours) are defined on `:root` for dark and on `html[data-theme='light']` for light.
+- The app's semantic variables map onto those tokens: `--color-bg`, `--color-surface`, `--color-card`, `--color-border`, `--color-text`, `--color-muted`, `--color-accent`, `--focus-ring`, `--shadow-soft`.
+- Light mode is partial: some pages still have hard-coded colours that read poorly in light.
+
+### Palette remap
+
+The `@theme` block in `tailwind.css` keeps the Tailwind palette **names** but gives them Kola colours. **Class names therefore no longer describe the colour you see**: `bg-indigo-600` is orange, `text-slate-400` is a warm grey.
+
+| Classes in templates | Rendered as |
+|----------------------|-------------|
+| `slate-*`, `gray-*` | Kola neutrals (warm browns and greys) |
+| `primary-*`, `indigo-*`, `purple-*`, `pink-*` | Kola orange (brand) |
+| `red-*`, `rose-*` | Kola error red |
+| `yellow-*`, `amber-*`, `orange-*` | Kola warning amber |
+| `green-*`, `emerald-*`, `teal-*` | Kola success green |
+| `blue-*`, `sky-*`, `cyan-*` | Kola info lila |
+
+- `slate-500` is tuned for muted text (4.6:1 on the dark surface). Do not put white text on it; use `slate-600` for a solid grey badge.
+- **Primary buttons:** an unlayered rule in `tailwind.css` gives `.text-white` on `bg-primary-500/600/700` (and the `indigo` aliases) the dark-brown `--on-brand` colour, because white on Kola orange fails contrast.
+- **New templates:** prefer the semantic variables (`bg-[var(--color-card)]`, `text-[var(--color-muted)]`, `border-[var(--color-border)]`) over palette classes. Use `var(--brand)` and `var(--on-brand)` in page styles instead of hex values.
+- Do not add colours outside the remapped palettes; check new text/background pairs for WCAG AA (4.5:1).
+
+### Logo and icons
+
+- Logos and favicons live in `scaffold/static/brand/`. The navigation shows `kola-logo-donker.svg` in dark and `kola-logo.svg` in light; the login page shows a larger dark logo. Do not show the logo narrower than 80 px; use `kola-icoon.svg` below that.
+- `base.html` and the standalone error pages link `favicon.ico`, `favicon.svg` and `apple-touch-icon.png`; `base.html` also links `site.webmanifest`.
+- Icons stay **Font Awesome**; the Lucide advice in the Kola guide is not applied.
+
 ## Theme System
 
-- Dark mode is the default. The `<html>` element receives the `dark` class and a `data-theme="dark"` attribute, both driven by the user's `theme_preference` profile setting.
-- CSS custom properties under `[data-theme]` selectors expose surface colours (`--color-surface`, `--color-surface-hover`, `--color-border`, `--color-text`, `--color-muted`) so components remain theme-neutral.
+- CSS custom properties expose surface colours (`--color-surface`, `--color-border`, `--color-text`, `--color-muted`) so components remain theme-neutral. See [Kola brand](#kola-brand) for how they are defined.
 - Supply the `data-theme` toggle attribute on the `<body>` or a parent element to override locally where needed.
 
 ## Layout
@@ -62,7 +101,7 @@ Tailwind 4 needs Chrome or Edge 111, Safari 16.4 or Firefox 128, or a later vers
 
 ## Icons & Visuals
 
-- Font Awesome (free, CDN) is loaded in the base template for common `fa-*` icons.
+- Font Awesome (free, vendored in `scaffold/static/vendor/fontawesome/`) is loaded in the base template for common `fa-*` icons.
 - Keep charts accessible; provide textual summaries alongside visual renderings.
 
 ## Accessibility
