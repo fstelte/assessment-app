@@ -1,2 +1,2 @@
 # Installs the app's dependencies in the build stage of docker/Dockerfile. Not in the final image.
-poetry==2.2.1
+poetry==2.3.4
