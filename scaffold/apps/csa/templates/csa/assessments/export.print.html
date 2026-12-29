@@ -1,0 +1,72 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% set T = 'csa.assessments.export.' %}
+{% set doc = {
+  'eyebrow': 'Control Self Assessment',
+  'title': control_name,
+  'subtitle': _(T ~ 'framework_code') ~ ': ' ~ control_code if control_code else none,
+  'tags': [status_label],
+} %}
+
+{% block body %}
+{% call section(toc, _(T ~ 'control_name')) %}
+{% set none_text = _('csa.common.none') %}
+{{ facts([(_(T ~ 'framework_code'), framework_code or _('csa.common.unknown'))]
+  + ([(_(T ~ 'section'), framework_reference)] if framework_reference and framework_reference != framework_code else [])
+  + [(_(T ~ 'control_name'), control_name)]
+  + ([(_(T ~ 'description'), control_description)] if control_description else [])
+  + ([(_(T ~ 'template_name'), assessment.template.name)] if assessment.template.name and assessment.template.name != control_name else [])
+  + [
+    (_(T ~ 'assessment_id'), assessment.id),
+    (_(T ~ 'template_version'), assessment.template.version),
+    (_(T ~ 'generated'), generated_at),
+    (_('csa.assessments.detail.metadata.started'), assessment.started_at or _('csa.common.not_started')),
+    (_('csa.assessments.detail.metadata.submitted'), assessment.submitted_at or _('csa.common.not_submitted')),
+    (_(T ~ 'reviewed'), assessment.reviewed_at or _('csa.common.not_reviewed')),
+    (_(T ~ 'due_date'), assessment.due_date or none_text),
+    (_(T ~ 'review_comment'), assessment.review_comment or none_text),
+  ]) }}
+{% endcall %}
+
+{% call section(toc, _(T ~ 'assignments.title')) %}
+{% if assessment.assignments %}
+<table class="grid">
+  {{ headings([_(T ~ 'assignments.name'), _(T ~ 'assignments.email'), _(T ~ 'assignments.primary'), _(T ~ 'assignments.assigned')]) }}
+  <tbody>
+    {% for assignment in assessment.assignments %}
+    <tr>
+      <td>{{ assignment.assignee.full_name if assignment.assignee else _('csa.common.unknown') }}</td>
+      <td>{{ assignment.assignee.email if assignment.assignee else _('csa.common.unknown') }}</td>
+      <td>{{ _('csa.common.yes') if assignment.is_primary else _('csa.common.no') }}</td>
+      <td>{{ assignment.assigned_at or _('csa.common.not_applicable_short') }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_(T ~ 'assignments.empty')) }}{% endif %}
+{% endcall %}
+
+{% for part in sections %}
+{% call section(toc, part.label) %}
+{% for question in part.questions %}
+<div class="qa">
+  <h3>{{ question.question }}</h3>
+  {% if question.conclusion %}<p><strong>{{ _('csa.assessments.deoe.answer.label') }}:</strong> {{ question.conclusion }}</p>{% endif %}
+  <div class="answer">{{ question.answer or _(T ~ 'qa.no_answer') }}</div>
+  {% if question.evidence %}<p><strong>{{ _('csa.assessments.deoe.evidence.heading') }}:</strong> {{ question.evidence }}</p>{% endif %}
+  {% if question.comment %}<p><strong>{{ _(T ~ 'qa.comment_label') }}</strong> {{ question.comment }}</p>{% endif %}
+  {% if question.responder or question.responded_at %}
+  <p class="muted small">
+    {% if question.responder %}{{ _(T ~ 'qa.answer_by', responder=question.responder) }}{% endif %}
+    {% if question.responded_at %}{{ _(T ~ 'qa.answer_on', timestamp=question.responded_at) }}{% endif %}
+  </p>
+  {% endif %}
+</div>
+{% else %}{{ empty(_(T ~ 'qa.no_questions_section')) }}{% endfor %}
+{% endcall %}
+{% else %}
+{% call section(toc, _(T ~ 'qa.title')) %}{{ empty(_(T ~ 'qa.no_sections')) }}{% endcall %}
+{% endfor %}
+
+<div class="note"><strong>{{ _(T ~ 'note.label') }}</strong> {{ _(T ~ 'note.body') }}</div>
+{% endblock %}

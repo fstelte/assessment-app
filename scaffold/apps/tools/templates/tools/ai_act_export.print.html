@@ -1,0 +1,45 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% set doc = {
+  'eyebrow': 'EU AI Act Assessment',
+  'title': results.app_name,
+  'tags': [results.classification.name],
+} %}
+
+{% block body %}
+{% call section(toc, 'Classification') %}
+<p>{{ impact(results.classification.kind) if results.classification.kind in ('prohibited', 'high-risk') }} <strong>{{ results.classification.title }}</strong></p>
+<p>{{ results.classification.description }}</p>
+{% endcall %}
+
+{% call section(toc, 'Your Role & Scope') %}
+{{ facts([
+  ('Your Role', results.role.name),
+  ('Deployment Scope', results.scope.name),
+  ('System Type', results.system_type.name),
+]) }}
+{% endcall %}
+
+{% call section(toc, 'Applicable Obligations') %}
+<ul>
+  {% for obligation in results.obligations %}<li>{{ obligation.text }}</li>{% endfor %}
+</ul>
+{% endcall %}
+
+{% call section(toc, 'Key Legal References') %}
+<table class="grid">
+  {{ headings(['Article', 'Subject', 'Source']) }}
+  <tbody>
+    {% for reference in results.references %}
+    <tr><td>{{ reference.article }}</td><td>{{ reference.description }}</td><td><a href="{{ reference.url }}">{{ reference.url }}</a></td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endcall %}
+
+{% call section(toc, 'Assessment Summary — Your Answers') %}
+{{ facts(results.rows) }}
+{% endcall %}
+
+<div class="note">This assessment is for informational purposes only and does not constitute legal advice. The full text of the AI Act is available at ai-act-law.eu. Requirements and obligations for high-risk AI systems apply 3 years after entry into force (from 2 August 2027). Please consult qualified legal counsel for definitive compliance guidance.</div>
+{% endblock %}

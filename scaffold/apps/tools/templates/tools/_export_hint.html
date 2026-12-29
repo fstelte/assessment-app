@@ -1,0 +1,6 @@
+{% if export_needs_login %}
+<p class="export-hint" style="margin:0 0 1rem;font-size:0.875rem;opacity:0.85;">
+  {{ _('tools.results.login_hint') }}
+  <a href="{{ url_for('auth.login') }}">{{ _('tools.results.login_link') }}</a>
+</p>
+{% endif %}

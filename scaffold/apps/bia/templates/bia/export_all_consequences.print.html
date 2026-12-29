@@ -1,0 +1,34 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+
+{% set doc = {'eyebrow': 'Business Impact Analysis', 'title': _('bia.export_all_consequences.title')} %}
+
+{% block body %}
+{% if consequence_groups %}
+{{ metrics([
+  (_("bia.export_all_consequences.stats.total"), consequence_groups | length),
+  (_("bia.export_all_consequences.stats.unique_bias"), consequence_groups | map(attribute="bia.id") | unique | list | length),
+  (_("bia.export_all_consequences.stats.unique_components"), consequence_groups | map(attribute="component.id") | unique | list | length),
+]) }}
+{% endif %}
+{% call section(toc, _("bia.export_all_consequences.title")) %}
+{% if consequence_groups %}
+<table class="grid">
+  {{ headings([_("bia.export_all_consequences.table.bia"), _("bia.export_all_consequences.table.component"), _("bia.export_all_consequences.table.security_property"), _("bia.export_all_consequences.table.category"), _("bia.export_all_consequences.table.realistic_case"), _("bia.export_all_consequences.table.worst_case")]) }}
+  <tbody>
+    {% for entry in consequence_groups %}
+    {% set group = entry.group %}
+    <tr>
+      <td>{{ entry.bia.name }}</td>
+      <td>{{ entry.component.name }}</td>
+      <td>{{ _("bia.export_item.cia." ~ group.security_property) if group.security_property else "N/A" }}</td>
+      <td>{{ group.categories | map("consequence_category") | join(", ") or "N/A" }}</td>
+      <td>{{ impact(group.realisticcase) }}</td>
+      <td>{{ impact(group.worstcase) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_("bia.export_all_consequences.empty")) }}{% endif %}
+{% endcall %}
+{% endblock %}

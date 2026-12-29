@@ -5,8 +5,8 @@ on:
     branches:
       - main
   workflow_dispatch:
-  # Weekly rebuild so published images pick up Debian security updates even
-  # when no code has changed.
+  # Weekly rebuild so published images pick up Alpine security updates even
+  # when no code has changed. Dependabot proposes newer base images (.github/dependabot.yml).
   schedule:
     - cron: "0 4 * * 1"
 
@@ -79,9 +79,9 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: true
           sbom: true
-          # Always fetch the newest python:3.14-slim-trixie instead of a stale local copy.
+          # The base image is pinned by digest; this only avoids a stale local copy.
           pull: true
-          # Invalidate the cached apt layer so apt-get upgrade applies current security fixes.
+          # Invalidate the cached package layer so apk upgrade applies current security fixes.
           build-args: |
             APT_CACHE_BUST=${{ github.run_id }}
           cache-from: type=local,src=/tmp/.buildx-cache-${{ matrix.name }}

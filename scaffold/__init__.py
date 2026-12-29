@@ -31,6 +31,7 @@ from jinja2 import TemplateError
 from .config import Settings
 from .core.audit import init_auto_audit
 from .core.registry import AppRegistry
+from .core.pdf_export import init_pdf_export
 from .core.security import init_session_security
 from .core.security_headers import init_security_headers
 from .templates.navigation import build_navigation
@@ -69,6 +70,7 @@ def create_app(settings: Settings | None = None) -> Flask:
     init_session_security(app)
     init_security_headers(app)
     _register_apps(app, app_settings)
+    init_pdf_export(app)
     _register_cli_commands(app)
     translations_path = Path(app.root_path) / "translations"
     i18n_manager = TranslationManager(translations_path)

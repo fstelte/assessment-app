@@ -1,0 +1,227 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% set dash = '—' %}
+{% set statuses = {'operational': 'Operational', 'under_development': 'Under Development', 'major_modification': 'Major Modification'} %}
+{% set labels = context.components | map(attribute='info_label') | select | sort(attribute='severity', reverse=True) %}
+{% set tier = context.tier.get_label() if context.tier else dash %}
+{% set doc = {
+  'eyebrow': _('ssp.view.title'),
+  'title': context.name,
+  'subtitle': context.abbreviation,
+  'classification': labels[0].get_label() if labels else none,
+  'meta': [
+    (_('ssp.labels.responsible_org'), context.responsible or dash),
+    (_('ssp.labels.operational_status'), statuses.get(context.operational_status, dash)),
+    (_('ssp.labels.system_type'), tier),
+    (_('ssp.labels.information_label'), labels[0].get_label() if labels else dash),
+    (_('ssp.labels.plan_completion_date'), ssp.plan_completion_date or dash),
+    (_('ssp.labels.plan_approval_date'), ssp.plan_approval_date or dash),
+  ],
+} %}
+
+{% macro text(label, value) %}
+<h3>{{ label }}</h3>
+<div class="text-block">{{ value or '—' }}</div>
+{% endmacro %}
+
+{% block body %}
+{% call section(toc, '§1–3 ' ~ _('ssp.sections.system_identification')) %}
+{{ facts([
+  (_('ssp.labels.system_name'), context.name),
+  (_('ssp.labels.abbreviation'), context.abbreviation or dash),
+  (_('ssp.labels.responsible_org'), context.responsible or dash),
+  (_('ssp.labels.system_type'), tier),
+]) }}
+{% endcall %}
+
+{% call section(toc, '§4–6 ' ~ _('ssp.sections.contacts')) %}
+{{ facts([
+  ('System Owner', context.risk_owner or dash),
+  ('Project Leader', context.project_leader or dash),
+  ('Product Owner', context.product_owner or dash),
+  ('Technical Administrator', context.technical_administrator or dash),
+  ('Security Manager', context.security_manager or dash),
+  ('Incident Contact', context.incident_contact or dash),
+]) }}
+{% endcall %}
+
+{% call section(toc, '§9 ' ~ _('ssp.sections.description')) %}
+{% if context.service_description %}{{ text(_('ssp.labels.service_description'), context.service_description) }}{% endif %}
+{% if context.scope_description %}{{ text(_('ssp.labels.scope'), context.scope_description) }}{% endif %}
+{% if not context.service_description and not context.scope_description %}{{ empty(_('ssp.labels.no_description')) }}{% endif %}
+{% endcall %}
+
+{% call section(toc, '§10 ' ~ _('ssp.sections.environment')) %}
+{% if ssp.authorization_boundary %}{{ text(_('ssp.labels.authorization_boundary'), ssp.authorization_boundary) }}{% endif %}
+{% if env_summary %}
+<table class="grid">
+  {{ headings([_('ssp.labels.component'), _('ssp.labels.category'), _('ssp.labels.items_col')]) }}
+  <tbody>
+    {% for row in env_summary %}
+    <tr><td>{{ row.component }}</td><td>{{ row.category | replace('_', ' ') | capitalize }}</td><td>{{ row['items'] | join(', ') }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_('ssp.labels.no_components')) }}{% endif %}
+{% endcall %}
+
+{% call section(toc, '§11 ' ~ _('ssp.sections.interconnections')) %}
+{% if ssp.interconnections %}
+<table class="grid">
+  {{ headings([_('ssp.table.system'), _('ssp.table.organization'), _('ssp.table.agreement'), _('ssp.table.direction'), _('ssp.table.security_contact')]) }}
+  <tbody>
+    {% for link in ssp.interconnections %}
+    <tr>
+      <td>{{ link.system_name }}{% if link.is_stale %} {{ _('ssp.interconnections.print_stale_suffix') }}{% endif %}</td>
+      <td>{{ link.owning_organization or dash }}</td>
+      <td>{{ link.agreement_type.value | upper }}</td>
+      <td>{{ link.data_direction.value | replace('_', ' ') | capitalize }}</td>
+      <td>{{ link.security_contact or dash }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_('ssp.labels.no_interconnections')) }}{% endif %}
+{% endcall %}
+
+{% call section(toc, '§12 ' ~ _('ssp.sections.laws')) %}
+{% if ssp.laws_regulations_options %}
+<ul>{% for option in ssp.laws_regulations_options %}<li>{{ option.name }}</li>{% endfor %}</ul>
+{% else %}{{ empty(_('ssp.labels.not_specified')) }}{% endif %}
+{% endcall %}
+
+{% call section(toc, '§13 ' ~ _('ssp.sections.impact')) %}
+{{ metrics([
+  ('Confidentiality', impact(effective_cia['confidentiality'])),
+  ('Integrity', impact(effective_cia['integrity'])),
+  ('Availability', impact(effective_cia['availability'])),
+]) }}
+{% if has_dpia %}<p class="note">{{ _('ssp.labels.dpia_note') }}</p>{% endif %}
+{% endcall %}
+
+{% if threat_models %}
+{% call section(toc, '§TM ' ~ _('ssp.sections.threat')) %}
+{% for tm in threat_models %}
+<h3>{{ tm.title }}</h3>
+{% if tm.scope %}<p class="muted text-block">{{ tm.scope }}</p>{% endif %}
+{% set scenarios = tm.scenarios | rejectattr('is_archived', 'equalto', true) | sort(attribute='risk_score', reverse=True) %}
+{% if scenarios %}
+<table class="grid compact">
+  {{ headings([_('ssp.table.scenario'), _('ssp.table.stride'), _('ssp.table.asset'), _('ssp.table.likelihood'), _('ssp.table.impact'), _('ssp.table.risk_level'), _('ssp.table.treatment'), _('ssp.table.status')]) }}
+  <tbody>
+    {% for scenario in scenarios %}
+    <tr>
+      <td>
+        <strong>{{ scenario.title }}</strong>
+        {% if scenario.description %}<div>{{ scenario.description | truncate(100) }}</div>{% endif %}
+        {% if scenario.mitigation %}<div>{{ _('ssp.labels.outcome_prefix') }} {{ scenario.mitigation | truncate(120) }}</div>{% endif %}
+      </td>
+      <td>{{ scenario.stride_category.value | replace('_', ' ') | capitalize if scenario.stride_category else dash }}</td>
+      <td>{{ scenario.asset.name if scenario.asset else dash }}</td>
+      <td>{{ scenario.likelihood }}</td>
+      <td>{{ scenario.impact_score }}</td>
+      <td>{% if scenario.risk_level %}<span class="impact" data-impact="{{ scenario.risk_level.value }}">{{ _('ssp.status.' ~ scenario.risk_level.value) }}</span>{% if scenario.risk_score is not none %} ({{ scenario.risk_score }}){% endif %}{% else %}—{% endif %}</td>
+      <td>{{ scenario.treatment.value | capitalize if scenario.treatment else dash }}</td>
+      <td>{{ (_('ssp.status.analysed') if scenario.status.value == 'analysed' else scenario.status.value | capitalize) if scenario.status else dash }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_('ssp.labels.no_scenarios')) }}{% endif %}
+{% endfor %}
+{% endcall %}
+{% endif %}
+
+{% call section(toc, '§14 ' ~ _('ssp.sections.controls')) %}
+{% for domain, entries in controls_by_domain.items() %}
+<h3>{{ domain }}</h3>
+<ul>
+  {% for entry in entries %}
+  <li>{{ entry.control.domain }}{% if entry.control.description %} <span class="muted small">— {{ entry.control.description | truncate(120) }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% else %}{{ empty(_('ssp.controls.no_controls_recorded')) }}{% endfor %}
+{% endcall %}
+
+{% call section(toc, '§CM ' ~ _('ssp.sections.monitoring')) %}
+<p class="muted">{{ _('ssp.monitoring.intro') }}</p>
+{{ text(_('ssp.labels.kpis_kris'), ssp.monitoring_kpis_kris) }}
+{{ text(_('ssp.labels.what_monitored'), ssp.monitoring_what) }}
+{{ text(_('ssp.labels.monitored_by'), ssp.monitoring_who) }}
+{{ text(_('ssp.labels.review_frequency'), ssp.monitoring_frequency_option.name if ssp.monitoring_frequency_option) }}
+{{ text(_('ssp.labels.tools_used'), ssp.monitoring_tools) }}
+{% endcall %}
+
+{% call section(toc, '§POA&M ' ~ _('ssp.sections.poam')) %}
+<p class="muted">{{ _('ssp.poam.intro') }}</p>
+{% if ssp.poam_items or risk_rows %}
+<table class="grid compact">
+  {{ headings(['#', _('ssp.table.task_weakness'), _('ssp.table.point_of_contact'), _('ssp.table.resources'), _('ssp.labels.due_col'), _('ssp.table.status')]) }}
+  <tbody>
+    {% for item in ssp.poam_items %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>
+        {{ item.weakness_description }}
+        {% if item.jira_url %}<div class="muted">{{ _('ssp.poam.jira_label') }}: {{ item.jira_url }}</div>{% endif %}
+        {% for milestone in item.milestones %}
+        <div class="muted">– {{ milestone.description }}{% if milestone.scheduled_date %} — {{ milestone.scheduled_date }}{% endif %}{% if milestone.completed_date %} ✓ {{ milestone.completed_date }}{% endif %}</div>
+        {% endfor %}
+      </td>
+      <td>{{ item.point_of_contact or dash }}</td>
+      <td>{{ item.resources_required or dash }}</td>
+      <td>{{ item.scheduled_completion or dash }}</td>
+      <td>{{ _('ssp.status.' ~ item.status.value) if item.status.value in ('completed', 'in_progress', 'delayed', 'cancelled') else _('ssp.status.open') }}</td>
+    </tr>
+    {% endfor %}
+    {% for row in risk_rows %}
+    <tr>
+      <td>{{ ssp.poam_items | length + loop.index }}</td>
+      <td>
+        <span class="tag">{{ _('ssp.poam.risk_badge') }}</span> {{ row.title }}
+        {% for link in row.links %}<div class="muted">{{ link.url }}</div>{% endfor %}
+      </td>
+      <td>{{ row.owner or dash }}</td>
+      <td>—</td>
+      <td>{{ row.due_date or dash }}</td>
+      <td>{{ _('ssp.status.completed') if row.completed else _('ssp.status.open') }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_('ssp.labels.no_poam')) }}{% endif %}
+{% endcall %}
+
+{% call section(toc, '§ADR ' ~ _('ssp.sections.adrs')) %}
+{% if ssp.adr_register_url %}<p>{{ _('ssp.adrs.register.label') }}: {{ ssp.adr_register_url }}</p>{% endif %}
+{% if ssp.adr_records %}
+<table class="grid">
+  {{ headings(['#', _('ssp.adrs.list.title'), _('ssp.adrs.list.principle'), _('ssp.adrs.list.status')]) }}
+  <tbody>
+    {% for adr in ssp.adr_records | sort(attribute='created_at', reverse=True) %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>
+        {{ adr.title }}
+        {% if adr.external_url %}<div class="muted small">{{ _('ssp.adrs.print.described_externally') }}: {{ adr.external_url }}</div>{% endif %}
+        {% if adr.supersedes %}<div class="muted small">{{ _('ssp.adrs.detail.supersedes') }} {{ adr.supersedes.title }}</div>{% endif %}
+        {% if adr.superseded_by %}<div class="muted small">{{ _('ssp.adrs.detail.superseded_by') }} {{ adr.superseded_by.title }}</div>{% endif %}
+      </td>
+      <td>{{ adr.primary_principle.name }}</td>
+      <td>{{ adr.status.value | capitalize }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_('ssp.labels.no_adrs')) }}{% endif %}
+{% endcall %}
+
+{% call section(toc, '§15–16 ' ~ _('ssp.sections.dates')) %}
+{{ facts([
+  (_('ssp.labels.plan_completion_date'), ssp.plan_completion_date or dash),
+  (_('ssp.labels.plan_approval_date'), ssp.plan_approval_date or dash),
+  (_('ssp.labels.created'), ssp.created_at.strftime('%Y-%m-%d') if ssp.created_at else dash),
+  (_('ssp.labels.last_updated'), ssp.updated_at.strftime('%Y-%m-%d') if ssp.updated_at else dash),
+]) }}
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+
+{% set doc = {'eyebrow': 'Business Impact Analysis', 'title': _('bia.export_all_tiers.title')} %}
+
+{% block body %}
+{% call section(toc, _("bia.export_all_tiers.title")) %}
+<table class="grid">
+  {{ headings([_("bia.export_all_tiers.table.bia_context"), _("bia.export_all_tiers.table.tier"), _("bia.export_all_tiers.table.risk_owner"), _("bia.export_all_tiers.table.components")]) }}
+  <tbody>
+    {% for bia in bias %}
+    <tr>
+      <td>{{ bia.name }}</td>
+      <td>{{ bia.tier.get_label() if bia.tier else "-" }}</td>
+      <td>{{ bia.risk_owner or "-" }}</td>
+      <td>{{ bia.components | length }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endcall %}
+{% endblock %}

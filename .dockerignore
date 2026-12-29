@@ -32,6 +32,8 @@ htmlcov/
 # Local data that must never end up in an image
 instance/
 scaffold/exports/
+backups/
+restore/
 
 # Project directories not needed for runtime image
 .claude/

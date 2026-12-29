@@ -1,0 +1,19 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+
+{% set doc = {'eyebrow': 'Business Impact Analysis', 'title': _('bia.export.component_inventory.title')} %}
+
+{% block body %}
+{% call section(toc, _('bia.export.component_inventory.title')) %}
+{% if rows %}
+<table class="grid compact">
+  {{ headings(headers) }}
+  <tbody>
+    {% for row in rows %}
+    <tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_('bia.export.component_inventory.empty')) }}{% endif %}
+{% endcall %}
+{% endblock %}

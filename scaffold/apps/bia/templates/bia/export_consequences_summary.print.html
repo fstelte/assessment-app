@@ -1,0 +1,35 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+
+{% set doc = {'eyebrow': 'Business Impact Analysis', 'title': _('bia.export_consequences_summary.title')} %}
+
+{% block body %}
+{% call section(toc, _("bia.export_consequences_summary.title")) %}
+{% if bia_summaries %}
+<table class="grid">
+  {{ headings([_("bia.export_consequences_summary.table.bia"), _("bia.export_consequences_summary.table.components"), _("bia.export_consequences_summary.table.consequences"), _("bia.export_consequences_summary.table.confidentiality"), _("bia.export_consequences_summary.table.integrity"), _("bia.export_consequences_summary.table.availability")]) }}
+  <tbody>
+    {% for summary in bia_summaries %}
+    <tr>
+      <td>{{ summary.bia.name }}</td>
+      <td>{{ summary.component_count }}</td>
+      <td>{{ summary.consequence_count }}</td>
+      {% for property in ["confidentiality", "integrity", "availability"] %}
+      {% set found = summary.max_impacts.get(property) or {} %}
+      {% set realistic, worst = found.get("realistic"), found.get("worstcase") %}
+      <td>
+        {{ impact(realistic or worst) }}
+        {% if realistic and worst and worst != realistic %}
+        <div class="muted small">{{ _("bia.export_consequences_summary.table.worst_value", value=worst) }}</div>
+        {% elif worst and not realistic %}
+        <div class="muted small">{{ _("bia.export_consequences_summary.table.worst_case_shown") }}</div>
+        {% endif %}
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_("bia.export_consequences_summary.empty")) }}{% endif %}
+{% endcall %}
+{% endblock %}

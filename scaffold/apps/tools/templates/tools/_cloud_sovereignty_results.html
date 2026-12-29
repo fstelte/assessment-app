@@ -1,0 +1,72 @@
+{# The results on the page and, inside cloud_sovereignty_export.html, in the PDF. #}
+{% from "tools/_radar.html" import radar %}
+  <div class="results-header fade-up">
+    <h2>Assessment Results</h2>
+    <p>Based on the EU Cloud Sovereignty Framework — SEAL Assurance Level</p>
+  </div>
+
+  <div class="seal-result fade-up">
+    <!-- SEAL badge -->
+    <div class="seal-main">
+      <div class="seal-ring" style="border-color:{{ results.seal.color }};box-shadow:0 0 32px {{ results.seal.color }}44">
+        <span class="seal-ring-label">SEAL</span>
+        <span class="seal-ring-num" style="color:{{ results.seal.color }}">{{ results.seal.level }}</span>
+      </div>
+      <div class="seal-name" style="color:{{ results.seal.color }}">SEAL {{ results.seal.level }} — {{ results.seal.name }}</div>
+      <div class="seal-score-pct">Overall Score: {{ results.total }} / {{ results.highest }} ({{ results.percentage }}%)</div>
+      <div class="seal-desc">{{ results.seal.description }}</div>
+    </div>
+    <!-- Radar chart -->
+    <div class="chart-panel">
+      <h3>Dimension Scores</h3>
+      <div class="chart-wrap">{{ radar(results) }}</div>
+    </div>
+  </div>
+
+  <!-- Dimension detail bars -->
+  <div class="dim-scores fade-up">
+    {% for score in results.scores %}
+    <div class="dim-score-card">
+      <div class="dsc-top">
+        <span class="dsc-name">{{ score.dimension.icon }} {{ score.dimension.label }}</span>
+        <span class="dsc-pct" style="color:{{ score.dimension.color }}">{{ score.percentage }}%</span>
+      </div>
+      <div class="dsc-bar">
+        <div class="dsc-fill" style="width:{{ score.percentage }}%;background:{{ score.dimension.color }}"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Recommendations -->
+  <div class="recs-section fade-up">
+    <h3>Recommendations</h3>
+    <div class="rec-list">
+      {% for item in results.recommendations %}
+      <div class="rec-item prio-{{ item.priority }}">
+        <div class="rec-icon">{{ item.question.icon }}</div>
+        <div class="rec-content">
+          <h4>{{ item.question.id }}: {{ item.question.text[:80] }}… <span class="rec-prio">{{ item.priority | upper }}</span></h4>
+          <p>{{ item.question.advice }}</p>
+        </div>
+      </div>
+      {% else %}
+      <div class="rec-item" style="border-left:3px solid var(--green)">
+        <div class="rec-icon">🎉</div>
+        <div class="rec-content">
+          <h4>Excellent sovereignty posture</h4>
+          <p>All critical requirements have been met. Continue to monitor and re-assess annually or upon significant changes to the cloud solution or regulatory landscape.</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="disclaimer-note fade-up">
+    <strong>Disclaimer:</strong> This tool provides a structured self-assessment based on the European Commission's
+    Cloud Sovereignty Framework (October 2025). Results are indicative and do not constitute an official SEAL
+    certification. Formal certification requires assessment by an accredited EU conformity assessment body.
+    Reference document:
+    <a href="https://commission.europa.eu/document/download/09579818-64a6-4dd5-9577-446ab6219113_en"
+       target="_blank" style="color:var(--blue-l);">Commission Cloud Sovereignty Framework PDF</a>.
+  </div>

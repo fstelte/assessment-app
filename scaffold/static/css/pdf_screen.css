@@ -1,0 +1,41 @@
+/* Added after the page's own styles when it becomes a PDF in the standard layout.
+   Read by scaffold/core/pdf/render.py; the pages of the app do not load it. */
+
+/* The window the page is laid out in is 1280 x 800 px; the paper is as long as needed. */
+html { height: auto !important; min-height: 800px; }
+
+/* Nobody can scroll a PDF: show everything a scroll box would hide. */
+.overflow-x-auto, .overflow-x-scroll { overflow-x: visible !important; }
+table { width: 100% !important; table-layout: auto !important; }
+
+/* No blurred glass in a PDF: a plain light plate instead. */
+.bia-hero-metric {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+}
+
+/* WeasyPrint makes a grid in a flex column too high; the same stack without flex is right. */
+.bia-item-hero__body > .flex-col { display: block !important; }
+.bia-item-hero__body > .flex-col > * + * { margin-top: 0.75rem; }
+
+/* The two tools: the columns auto-fit gives in this window, and rows of the right height. */
+.dim-scores { grid-template-columns: repeat(4, 1fr); }
+.qa-table { display: block; }
+
+/* A browser centres table headings, unless the table sets an alignment itself. */
+@layer properties {
+  th { text-align: center; }
+  .text-left th, .text-right th, .text-center th { text-align: inherit; }
+}
+
+/* BIA item: the side column goes under the tables, which then get the full width.
+   Next to them it would cover their last columns. Its cards stand next to each other. */
+.bia-detail-layout { display: block !important; }
+.bia-detail-side {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  width: auto !important;
+  margin-top: 1.25rem;
+}
+.bia-detail-side > * { flex: 1 1 0 !important; min-width: 0; }

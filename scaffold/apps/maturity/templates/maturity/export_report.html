@@ -15,9 +15,11 @@
           {{ _("maturity.export.generated_on") }} {{ generated_at.strftime('%d %B %Y, %H:%M') }}
         </p>
       </div>
+      {% if not export_mode %}
       <a href="{{ url_for('maturity.export_pdf') }}" class="print:hidden inline-flex items-center gap-1.5 font-medium rounded-lg px-3.5 py-2 text-sm transition-colors border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]">
         <i class="fas fa-file-pdf"></i> Download PDF
       </a>
+      {% endif %}
     </div>
     
     <!-- Summary Stats -->

@@ -1,31 +1,25 @@
-FROM python:3.14-slim-trixie
+# How to move the pin to a newer release: docker/README.md, "Base images".
+FROM python:3.14.11-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
 
 ENV PYTHONUNBUFFERED=1
 
-# Use HTTPS for the Debian sources: some networks block port 80 for containers.
-RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|' /etc/apt/sources.list.d/debian.sources
-
-# Changing this value (CI passes the run id) invalidates the cached apt layer so
-# every build picks up the latest Debian security updates.
+# Changing this value (CI passes the run id) invalidates the cached package layer so
+# every build picks up the latest security updates of this Alpine release.
 ARG APT_CACHE_BUST=0
 
-RUN apt-get update \
-  && apt-get upgrade -y --no-install-recommends \
-  && apt-get install -y --no-install-recommends ca-certificates curl gnupg lsb-release wget build-essential libffi-dev pkg-config \
-  && wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/postgresql.gpg \
-  && echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
-  && apt-get update \
-  && apt-get install -y --no-install-recommends postgresql-client-18 \
-  && rm -rf /var/lib/apt/lists/*
+# postgresql18-client: same major version as the database server.
+RUN echo "packages of build ${APT_CACHE_BUST}" \
+  && apk upgrade --no-cache \
+  && apk add --no-cache ca-certificates postgresql18-client
 
 WORKDIR /app
 
-COPY docker/restore/entrypoint.sh /app/entrypoint.sh
-COPY docker/restore/restore_db.py /app/restore_db.py
+# Exact versions with hashes, prebuilt wheels only. pip is not needed afterwards.
+COPY docker/restore/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore --require-hashes --only-binary :all: -r /tmp/requirements.txt \
+  && rm -rf /tmp/requirements.txt /usr/local/lib/python3.14/site-packages/pip* /usr/local/lib/python3.14/ensurepip /usr/local/bin/pip*
 
-RUN pip install --no-cache-dir docker cryptography \
-  && chmod +x /app/entrypoint.sh \
-  && apt-get purge -y build-essential libffi-dev pkg-config \
-  && apt-get autoremove -y
+COPY docker/restore/entrypoint.sh docker/restore/restore_db.py /app/
+RUN chmod +x /app/entrypoint.sh
 
 ENTRYPOINT ["/app/entrypoint.sh"]

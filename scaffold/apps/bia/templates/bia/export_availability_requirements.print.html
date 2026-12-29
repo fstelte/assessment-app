@@ -1,0 +1,26 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% from "bia/_recovery_marker.html" import recovery_marker with context %}
+{% set doc = {'eyebrow': 'Business Impact Analysis', 'title': _('bia.export_availability_requirements.title')} %}
+
+{% block body %}
+{% call section(toc, _("bia.export_availability_requirements.title")) %}
+{% if requirements %}
+<table class="grid">
+  {{ headings([_("bia.export_availability_requirements.table.bia"), _("bia.export_availability_requirements.table.component"), _("bia.export_availability_requirements.table.mtd"), _("bia.export_availability_requirements.table.rpo"), _("bia.export_availability_requirements.table.rto"), _("bia.export_availability_requirements.table.masl")]) }}
+  <tbody>
+    {% for entry in requirements %}
+    <tr>
+      <td>{{ entry.bia.name }}</td>
+      <td>{{ entry.component.name }}</td>
+      <td>{{ entry.requirement.mtd or "N/A" }}</td>
+      <td>{{ entry.component.effective_rpo or "N/A" }}{{ recovery_marker(entry.component, "rpo", plain=True) }}</td>
+      <td>{{ entry.component.effective_rto or "N/A" }}{{ recovery_marker(entry.component, "rto", plain=True) }}</td>
+      <td>{{ entry.requirement.masl or "N/A" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_("bia.export_availability_requirements.empty")) }}{% endif %}
+{% endcall %}
+{% endblock %}

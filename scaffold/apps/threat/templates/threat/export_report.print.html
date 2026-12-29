@@ -1,0 +1,71 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% set doc = {
+  'eyebrow': _('threat.export.title'),
+  'title': model.title,
+  'subtitle': model.description,
+  'meta': ([(_('threat.export.owner'), model.owner.email)] if model.owner else [])
+    + ([(_('threat.export.scope'), model.scope)] if model.scope else []),
+} %}
+
+{% block body %}
+{% call section(toc, _('threat.export.summary')) %}
+{% set levels = model.scenarios | map(attribute='risk_level.value') | list %}
+{{ metrics([
+  ('Total', levels | length),
+  ('Critical', levels | select('equalto', 'critical') | list | length),
+  ('High', levels | select('equalto', 'high') | list | length),
+  ('Medium', levels | select('equalto', 'medium') | list | length),
+  ('Low', levels | select('equalto', 'low') | list | length),
+]) }}
+<h3>{{ _('threat.export.by_stride') }}</h3>
+<table class="grid">
+  {{ headings(['Category', 'Count']) }}
+  <tbody>
+    {% for category in StrideCategory %}
+    {% set scenarios = model.scenarios | selectattr('stride_category', 'equalto', category) | list %}
+    {% if scenarios %}<tr><td>{{ _('threat.stride.' ~ category.value) }}</td><td>{{ scenarios | length }}</td></tr>{% endif %}
+    {% endfor %}
+  </tbody>
+</table>
+{% endcall %}
+
+{% for category in StrideCategory %}
+{% set scenarios = model.scenarios | selectattr('stride_category', 'equalto', category) | list %}
+{% if scenarios %}
+{% call section(toc, _('threat.stride.' ~ category.value)) %}
+{% for scenario in scenarios %}
+<div class="card">
+  <h3>{{ impact(scenario.risk_level.value) }} {{ scenario.title }}</h3>
+  {% set rows = [] %}
+  {% for label, value in [
+    ('Asset', scenario.asset.name if scenario.asset else none),
+    ('Description', scenario.description),
+    ('Threat actor', scenario.threat_actor),
+    ('Attack vector', scenario.attack_vector),
+    ('CIA impact', scenario.affected_cia),
+    ('Risk score', scenario.risk_score ~ ' (L: ' ~ scenario.likelihood ~ ' × I: ' ~ scenario.impact_score ~ ')'),
+    ('Treatment', scenario.treatment.value | title if scenario.treatment else none),
+    ('Mitigation', scenario.mitigation),
+    ('Status', scenario.status.value | replace('_', ' ') | title),
+  ] if value %}{% set _added = rows.append((label, value)) %}{% endfor %}
+  {{ facts(rows) }}
+</div>
+{% endfor %}
+{% endcall %}
+{% endif %}
+{% endfor %}
+
+{% if model.assets %}
+{% call section(toc, _('threat.export.asset_appendix')) %}
+<table class="grid">
+  {{ headings(['Name', 'Type', 'Description']) }}
+  <tbody>
+    {% for asset in model.assets %}
+    <tr><td>{{ asset.name }}</td><td>{{ asset.asset_type.value | replace('_', ' ') | title }}</td><td>{{ asset.description or '' }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endcall %}
+{% endif %}
+{% endblock %}

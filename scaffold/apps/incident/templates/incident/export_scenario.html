@@ -7,7 +7,7 @@
     <div class="flex justify-between items-center mb-4">
         <div>
             <h1 class="h2 mb-1">{{ scenario.name }}</h1>
-            <p class="text-[var(--color-muted)] mb-0">Component: <strong>{{ component.name }}</strong></p>
+            <p class="text-[var(--color-muted)] mb-0">{{ _('incident.export_scenario.labels.component') }}: <strong>{{ component.name }}</strong></p>
         </div>
         {% if not export_mode %}
         <div class="d-print-none">
@@ -23,7 +23,7 @@
 
     {% if scenario.description %}
     <div class="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl shadow-card bg-[var(--color-card)] border-[var(--color-border)] mb-4">
-        <div class="px-5 py-4 border-b border-[var(--color-border)] border-[var(--color-border)] font-bold uppercase text-sm">Scenario Description</div>
+        <div class="px-5 py-4 border-b border-[var(--color-border)] border-[var(--color-border)] font-bold uppercase text-sm">{{ _('incident.export_scenario.labels.description') }}</div>
         <div class="px-5 py-4">
             {{ scenario.description }}
         </div>
@@ -88,7 +88,7 @@
                  <div class="px-5 py-4">
                     <div class="flex flex-wrap -mx-3 g-4">
                         <div class="md:w-1/2 px-3">
-                            <h5 class="h6 uppercase text-[var(--color-muted)] mb-3">Alternatives / Fallback</h5>
+                            <h5 class="h6 uppercase text-[var(--color-muted)] mb-3">{{ _('incident.export_scenario.labels.alternatives') }}</h5>
                             {% if steps and steps.alternatives %}
                                 <div class="preserve-whitespace">{{ steps.alternatives }}</div>
                             {% else %}
@@ -96,11 +96,11 @@
                             {% endif %}
                         </div>
                         <div class="md:w-1/2 px-3 border-start-md border-[var(--color-border)]">
-                             <h5 class="h6 uppercase text-[var(--color-muted)] mb-3">Manual Procedures</h5>
+                             <h5 class="h6 uppercase text-[var(--color-muted)] mb-3">{{ _('incident.export_scenario.labels.manual_procedures') }}</h5>
                              {% if steps and steps.manual_procedures %}
                                 <div class="preserve-whitespace">{{ steps.manual_procedures }}</div>
                             {% else %}
-                                <span class="text-[var(--color-muted)] fst-italic">None defined.</span>
+                                <span class="text-[var(--color-muted)] fst-italic">{{ _('incident.export_scenario.empty.none_defined') }}</span>
                             {% endif %}
                         </div>
                     </div>
@@ -110,7 +110,7 @@
     </div>
 
     <div class="text-center text-[var(--color-muted)] text-sm mt-4 d-print-none">
-        Generated on {{ current_date }}
+        {{ _('incident.export_scenario.labels.generated_on') }} {{ current_date }}
     </div>
 </div>
 
@@ -118,9 +118,11 @@
     .preserve-whitespace {
         white-space: pre-wrap;
     }
+    {% if not export_mode %}
     @media print {
         body { background-color: white !important; color: black !important; }
         a { text-decoration: none !important; color: black !important; }
     }
+    {% endif %}
 </style>
 {% endblock %}

@@ -1,0 +1,39 @@
+{# Building blocks for print templates. #}
+
+{# A numbered-by-order section that also appears in the table of contents. #}
+{% macro section(toc, title) %}
+{% set id = 'section-' ~ (toc | length + 1) %}
+{% set _added = toc.append({'id': id, 'title': title}) %}
+<section class="section" id="{{ id }}">
+  <h2 class="section-head">{{ title }}</h2>
+  <div class="section-body">{{ caller() }}</div>
+</section>
+{% endmacro %}
+
+{# An impact or risk level; the stylesheet colours it by data-impact. #}
+{% macro impact(value) %}<span class="impact" data-impact="{{ (value or 'n/a') | lower }}">{{ value or 'N/A' }}</span>{% endmacro %}
+
+{# Labels with a value; rows is a list of (label, value). #}
+{% macro facts(rows) %}
+<table class="kv">
+  {% for label, value in rows %}
+  <tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>
+  {% endfor %}
+</table>
+{% endmacro %}
+
+{# Column headings of a table. #}
+{% macro headings(names) %}
+<thead><tr>{% for name in names %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+{% endmacro %}
+
+{# Numbers next to each other; items is a list of (label, value). #}
+{% macro metrics(items) %}
+<div class="metrics">
+  {% for label, value in items %}
+  <div class="card"><p class="eyebrow">{{ label }}</p><p class="metric">{{ value }}</p></div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro empty(text) %}<p class="muted">{{ text }}</p>{% endmacro %}

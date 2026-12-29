@@ -1,0 +1,3 @@
+# Python packages of the db-restore image.
+docker
+cryptography

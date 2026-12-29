@@ -181,3 +181,6 @@ bia_app/instance/bia_tool.db
 
 # graphify knowledge graph output
 graphify-out/
+
+# Made from app.css during the image build (scaffold/core/pdf/css.py)
+scaffold/static/css/app.pdf.css

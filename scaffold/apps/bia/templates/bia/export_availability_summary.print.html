@@ -1,0 +1,27 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+
+{% set doc = {'eyebrow': 'Business Impact Analysis', 'title': _('bia.export_availability_summary.title')} %}
+
+{% block body %}
+{% call section(toc, _("bia.export_availability_summary.title")) %}
+{% if bia_summaries %}
+<table class="grid">
+  {{ headings([_("bia.export_availability_summary.table.bia"), _("bia.export_availability_summary.table.components"), _("bia.export_availability_summary.table.mtd"), _("bia.export_availability_summary.table.rpo"), _("bia.export_availability_summary.table.rto"), _("bia.export_availability_summary.table.masl")]) }}
+  <tbody>
+    {% for summary in bia_summaries %}
+    {% set agg = summary.aggregated %}
+    <tr>
+      <td>{{ summary.bia.name }}</td>
+      <td>{{ summary.component_count }}</td>
+      <td>{{ agg.mtd or "N/A" }}</td>
+      <td>{{ agg.rpo or "N/A" }}</td>
+      <td>{{ agg.rto or "N/A" }}</td>
+      <td>{{ agg.masl or "N/A" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty(_("bia.export_availability_summary.empty")) }}{% endif %}
+{% endcall %}
+{% endblock %}
