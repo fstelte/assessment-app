@@ -7,7 +7,7 @@ from flask import render_template, redirect, url_for, flash, request, abort, cur
 from flask_login import login_required
 from flask_wtf import FlaskForm
 
-from ...core.pdf_export import html_to_pdf_bytes
+from ...core.pdf_export import html_to_pdf_bytes, load_export_css, render_export_template
 from ...core.audit import log_event
 from ...extensions import db
 from ...apps.bia.models import Component, ContextScope
@@ -196,17 +196,15 @@ def export_scenario_pdf(scenario_id):
 
     from datetime import date
 
-    css_path = Path(current_app.root_path) / "static" / "css" / "app.css"
-    export_css = css_path.read_text(encoding="utf-8") if css_path.exists() else ""
-
-    html_content = render_template(
+    html_content = render_export_template(
         "incident/export_scenario.html",
+        as_pdf=True,
         scenario=scenario,
         component=scenario.component,
         steps=steps,
         current_date=date.today().strftime("%Y-%m-%d"),
         export_mode=True,
-        export_css=export_css,
+        export_css=load_export_css(),
     )
 
     try:

@@ -4,14 +4,58 @@ This directory centralises containerisation assets for the combined scaffold app
 
 ## Images
 
-- `Dockerfile` builds a production-ready image with Gunicorn.
-- `entrypoint.sh` waits for the configured database, applies migrations, and starts the app.
+- `Dockerfile` builds the app image. The web app (Gunicorn), the RQ worker and the read-only
+  API all run from it.
+- `backup/Dockerfile` and `restore/Dockerfile` build the two helpers.
+- `entrypoint.sh` checks that the mounted folders are writable, waits for the configured database, applies migrations, and starts the app.
 
 Build locally:
 
 ```bash
 docker build -t assessment-app -f docker/Dockerfile .
 ```
+
+### Base images
+
+All three images start from the same Python image on Alpine, pinned to a release and a digest:
+`python:<version>-alpine<release>@sha256:…`. The app image has no compiler, Poetry or pip,
+and no browser: WeasyPrint makes the PDFs.
+
+- **Security updates inside the release** come from `apk upgrade` in every build. The weekly
+  workflow passes a new `APT_CACHE_BUST`, so that step is never taken from the cache. (The
+  name dates from the Debian images.)
+- **A newer base image** needs a new pin. `.github/dependabot.yml` proposes one every week as
+  a pull request. By hand:
+
+  ```bash
+  docker buildx imagetools inspect python:3.14.11-alpine3.25 --format '{{.Manifest.Digest}}'
+  ```
+
+  Put the tag and the digest in all three Dockerfiles. When the Python or Alpine version
+  changes, also change the `id` of the Poetry cache mount in `docker/Dockerfile`: compiled
+  packages only work with the versions they were built for. When the minor Python version
+  changes, change the `python3.14` paths too.
+- **`postgresql18-client`** must have the same major version as the server.
+- **Python packages of the build and of the helpers** have fixed versions and hashes. After
+  a change in a `.in` file, run the command at the top of the `.txt` file next to it.
+- **The Tailwind binary** is checked against the SHA-256 in `scaffold/tailwind_cli.py`.
+- **WeasyPrint** is pinned to one version, because `scaffold/core/pdf/widths.py` corrects
+  private parts of it. After an update, run `tests/test_pdf_export.py`.
+
+### Folders and the app user
+
+The app image runs as the user `app` (uid and gid 10001). The app writes to `/app/instance`,
+`/backups`, `/restore`, `/maintenance` and the folder of `AUDIT_LOG_PATH`. These have to
+belong to that user. For folders of an installation from before 2026.12.5, or folders that
+Docker created on the host, change the owner once:
+
+```bash
+docker compose --env-file .env.production -f docker/compose.prod.yml run --rm --user 0 web \
+  chown -R 10001:10001 /app/instance /backups /restore /maintenance
+```
+
+`docker/check_folders.py` checks this at start and prints the command when it is needed. The
+backup and restore helpers run as root.
 
 ## Compose environments
 
@@ -24,7 +68,7 @@ cp .env.example .env  # if you have not configured it yet
 docker compose -f docker/compose.dev.yml up --build
 ```
 
-The service exposes <http://localhost:5000> and uses the SQLite database defined in `.env`.
+The service exposes <http://localhost:5000> and uses the SQLite database defined in `.env`. It mounts the source folder and runs as uid 1000; if your files have another owner, set `DEV_UID` and `DEV_GID` (`id -u`, `id -g`).
 
 ### Production (PostgreSQL)
 
@@ -83,4 +127,4 @@ docker compose --env-file .env.production \
   up -d db-backup db-restore
 ```
 
-- The `db-backup` image installs PostgreSQL client 18 from the upstream PGDG repository to stay compatible with server 18.x. Rebuild the image (`docker compose build db-backup`) after pulling updates so `pg_dump` matches your server version.
+- The `db-backup` image installs `postgresql18-client` from Alpine to stay compatible with server 18.x. Rebuild the image (`docker compose build db-backup`) after pulling updates so `pg_dump` matches your server version.

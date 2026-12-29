@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import defaultdict
-from pathlib import Path
 from datetime import UTC, datetime
 from typing import Iterable
 
@@ -26,7 +25,7 @@ from sqlalchemy.orm import selectinload
 from ...extensions import db
 from ...core.audit import log_event
 from ...core.i18n import gettext as _
-from ...core.pdf_export import html_to_pdf_bytes
+from ...core.pdf_export import html_to_pdf_bytes, load_export_css, pdf_requested, render_export_template
 from ..identity.models import (
     ROLE_ADMIN,
     ROLE_ASSESSMENT_MANAGER,
@@ -113,12 +112,6 @@ def _has_assessment_management_role() -> bool:
         current_user.has_role(role)
         for role in (ROLE_ADMIN, ROLE_ASSESSMENT_MANAGER, ROLE_CONTROL_ASSIGNER)
     )
-
-
-def _load_export_css() -> str:
-    """Return the compiled Tailwind CSS so standalone export pages are styled."""
-    css_path = Path(current_app.root_path) / "static" / "css" / "app.css"
-    return css_path.read_text(encoding="utf-8") if css_path.exists() else ""
 
 
 def _slugify_filename(value: str) -> str:
@@ -691,8 +684,9 @@ def export_assessment(assessment_id: int):
 
     status_labels = _status_labels()
 
-    html = render_template(
+    html = render_export_template(
         "csa/assessments/export.html",
+        as_pdf=pdf_requested(),
         assessment=assessment,
         sections=sections,
         status_label=status_labels.get(
@@ -708,7 +702,7 @@ def export_assessment(assessment_id: int):
         control_description=control_description,
         badge_class=STATUS_BADGE_CLASSES.get(assessment.status, "secondary"),
         export_mode=True,
-        export_css=_load_export_css(),
+        export_css=load_export_css(),
     )
 
     if framework_code and control_name:
@@ -720,8 +714,7 @@ def export_assessment(assessment_id: int):
     safe_name = _slugify_filename(filename_base)
     date_suffix = generated_at.strftime("%Y%m%d")
 
-    export_format = request.args.get("format", "html").lower()
-    if export_format == "pdf":
+    if pdf_requested():
         pdf_filename = f"{safe_name} - {date_suffix}.pdf"
         try:
             pdf_bytes = html_to_pdf_bytes(html)

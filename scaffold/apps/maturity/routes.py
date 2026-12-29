@@ -8,7 +8,7 @@ from scaffold.apps.identity.models import (
     ROLE_CONTROL_OWNER,
 )
 from scaffold.core.i18n import gettext as _
-from scaffold.core.pdf_export import html_to_pdf_bytes
+from scaffold.core.pdf_export import html_to_pdf_bytes, load_export_css, render_export_template
 from scaffold.core.audit import log_event
 from scaffold.extensions import db
 from scaffold.models import (
@@ -394,14 +394,17 @@ def export_pdf():
 
     average_maturity = round(total_maturity / assessments_finished, 1) if assessments_finished else 0
 
-    html_content = render_template(
+    html_content = render_export_template(
         "maturity/export_report.html",
+        as_pdf=True,
         controls=results,
         assessments_finished=assessments_finished,
         average_maturity=average_maturity,
         levels=CMMI_REQUIREMENTS,
         MaturityLevel=MaturityLevel,
         generated_at=datetime.now(),
+        export_mode=True,
+        export_css=load_export_css(),
     )
 
     try:

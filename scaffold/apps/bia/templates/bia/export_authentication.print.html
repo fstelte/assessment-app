@@ -1,0 +1,55 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% set T = 'bia.export.authentication_overview.' %}
+{% set doc = {'eyebrow': 'Business Impact Analysis', 'title': _(T ~ 'heading')} %}
+
+{% macro component_table(components) %}
+{% set not_set = _(T ~ 'columns.not_set') %}
+<table class="grid compact">
+  {{ headings([_(T ~ 'columns.bia'), _(T ~ 'columns.component'), _(T ~ 'columns.tier'), _(T ~ 'columns.info_type'), _(T ~ 'columns.owner'), _(T ~ 'columns.environments'), _(T ~ 'columns.used_for_authorization')]) }}
+  <tbody>
+    {% for component in components %}
+    <tr>
+      <td>{{ component.context_scope.name if component.context_scope else _(T ~ 'columns.unknown_bia') }}</td>
+      <td>{{ component.name }}</td>
+      <td>{{ component.effective_tier.get_label() if component.effective_tier else not_set }}</td>
+      <td>{{ (component.info_type or '').strip() or not_set }}</td>
+      <td>{{ component.info_owner or not_set }}</td>
+      <td>{% for environment, method in environment_usage[component.id] %}<div>{{ environment }}: {{ method or not_set }}</div>{% else %}{{ not_set }}{% endfor %}</td>
+      <td>{{ _('bia.common.yes') if authorization_usage[component.id][0] else _('bia.common.no') }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% block body %}
+<p>{{ _(T ~ 'intro') }}</p>
+{% call section(toc, _(T ~ 'heading')) %}
+<table class="grid">
+  {{ headings([_(T ~ 'summary.method'), _(T ~ 'summary.slug'), _(T ~ 'summary.components'), _(T ~ 'summary.used_for_authorization_count')]) }}
+  <tbody>
+    {% for group in groups %}
+    <tr>
+      <td>{{ group.option.label_for_locale('en') }}<div class="muted small">{{ group.option.label_for_locale('nl') }}</div></td>
+      <td>{{ group.option.slug }}</td>
+      <td>{{ group.components | length }}</td>
+      <td>{{ group.authorization_count }}</td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <td>{{ _(T ~ 'summary.unassigned') }}</td>
+      <td>{{ _(T ~ 'summary.unassigned_slug') }}</td>
+      <td>{{ unassigned | length }}</td>
+      <td>{{ unassigned_authorization_count }}</td>
+    </tr>
+  </tbody>
+</table>
+{% endcall %}
+{% for group in groups %}
+{% call section(toc, group.option.label_for_locale('en')) %}{{ component_table(group.components) }}{% endcall %}
+{% endfor %}
+{% call section(toc, _(T ~ 'unassigned.title')) %}
+{% if unassigned %}{{ component_table(unassigned) }}{% else %}{{ empty(_(T ~ 'unassigned.empty')) }}{% endif %}
+{% endcall %}
+{% endblock %}

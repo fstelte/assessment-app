@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en" style="background:#0d0f18">
+  <head>
+    <meta charset="utf-8">
+    <title>EU AI Act Assessment</title>
+    {% include "tools/_ai_act_style.html" %}
+    <style>{{ export_css | safe }}</style>
+  </head>
+  <body style="margin:0;padding:1rem;background:#0d0f18">
+    <div id="results-screen" class="active">
+{% include "tools/_ai_act_results.html" %}
+    </div>
+  </body>
+</html>

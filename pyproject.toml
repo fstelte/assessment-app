@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "scaffold-app"
-version = "2026.12.4"
+version = "2026.12.5"
 description = "Unified scaffold for applications"
 authors = ["Ferry Stelte"]
 readme = "README.md"
@@ -38,10 +38,12 @@ pyasn1 = ">=0.6.5"
 python-dotenv = "^1.0.1"
 python3-saml = "^1.16.0"
 sqlalchemy = "^2.0.32"
+# Exactly this version: scaffold/core/pdf measures pages through a private attribute
+# and its CSS conversion is tuned to it (tests/test_pdf_export.py guards both).
+weasyprint = "70.0"
 werkzeug = ">=3.1.9"
 zipp = ">=3.19.1"
 idna = ">=3.15"
-playwright = ">=1.40.0"
 flask-limiter = { extras = ["redis"], version = "^4.0" }
 flask-session = "^0.8"
 flask-smorest = "^0.46"

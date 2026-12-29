@@ -1,0 +1,33 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% set L = 'incident.export_scenario.labels.' %}
+{% set E = 'incident.export_scenario.empty.' %}
+{% set doc = {
+  'eyebrow': 'Incident',
+  'title': scenario.name,
+  'subtitle': _(L ~ 'component') ~ ': ' ~ component.name,
+} %}
+
+{% macro text(value, missing) %}
+{% if value %}<div class="text-block">{{ value }}</div>{% else %}{{ empty(missing) }}{% endif %}
+{% endmacro %}
+
+{% block body %}
+{% if scenario.description %}
+{% call section(toc, _(L ~ 'description')) %}{{ text(scenario.description, '') }}{% endcall %}
+{% endif %}
+{% call section(toc, _('incident.steps.section.actions')) %}{{ text(steps.actions_first_hour if steps, _(E ~ 'immediate_actions')) }}{% endcall %}
+{% call section(toc, _('bia.context_form.section.contacts')) %}{{ text(steps.contact_list if steps, _(E ~ 'contacts')) }}{% endcall %}
+{% call section(toc, _('incident.steps.section.targets')) %}
+{{ facts([
+  (_(L ~ 'rto'), steps.rto if steps and steps.rto else 'N/A'),
+  (_(L ~ 'rpo'), steps.rpo if steps and steps.rpo else 'N/A'),
+]) }}
+{% endcall %}
+{% call section(toc, _('incident.steps.section.recovery')) %}
+<h3>{{ _(L ~ 'alternatives') }}</h3>
+{{ text(steps.alternatives if steps, _(E ~ 'none_defined')) }}
+<h3>{{ _(L ~ 'manual_procedures') }}</h3>
+{{ text(steps.manual_procedures if steps, _(E ~ 'none_defined')) }}
+{% endcall %}
+{% endblock %}

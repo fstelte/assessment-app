@@ -1,0 +1,31 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% from "tools/_radar.html" import radar %}
+{% set doc = {
+  'eyebrow': 'Cloud Sovereignty Assessment',
+  'title': 'SEAL ' ~ results.seal.level ~ ' — ' ~ results.seal.name,
+  'subtitle': 'Overall Score: ' ~ results.total ~ ' / ' ~ results.highest ~ ' (' ~ results.percentage ~ '%)',
+} %}
+
+{% block body %}
+{% call section(toc, 'Assessment Results') %}
+<p>{{ results.seal.description }}</p>
+{% set items = [] %}
+{% for score in results.scores %}{% set _added = items.append((score.dimension.label, score.percentage ~ '%')) %}{% endfor %}
+{{ metrics(items) }}
+{{ radar(results, label='#334155', line='#cbd5e1', tick='#94a3b8', shape='#475569', fill='#94a3b8') }}
+{% endcall %}
+
+{% call section(toc, 'Recommendations') %}
+{% for item in results.recommendations %}
+<div class="card">
+  <h3>{{ impact(item.priority) }} {{ item.question.id }}: {{ item.question.text }}</h3>
+  <p>{{ item.question.advice }}</p>
+</div>
+{% else %}
+<p>All critical requirements have been met. Continue to monitor and re-assess annually or upon significant changes to the cloud solution or regulatory landscape.</p>
+{% endfor %}
+{% endcall %}
+
+<div class="note"><strong>Disclaimer:</strong> This tool provides a structured self-assessment based on the European Commission's Cloud Sovereignty Framework (October 2025). Results are indicative and do not constitute an official SEAL certification. Formal certification requires assessment by an accredited EU conformity assessment body. Reference document: <a href="https://commission.europa.eu/document/download/09579818-64a6-4dd5-9577-446ab6219113_en">Commission Cloud Sovereignty Framework PDF</a>.</div>
+{% endblock %}

@@ -8,7 +8,6 @@ import logging
 from collections import defaultdict
 from datetime import date, datetime, timezone
 
-from pathlib import Path
 
 from flask import (
     Blueprint,
@@ -27,7 +26,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from urllib.parse import urlparse
 
 from ...core.audit import log_change_event, log_event
-from ...core.pdf_export import html_to_pdf_bytes
+from ...core.pdf_export import html_to_pdf_bytes, load_export_css, pdf_requested, render_export_template
 from ...core.security import require_fresh_login
 from ...core.i18n import gettext as _, get_locale
 from ...extensions import db
@@ -1576,15 +1575,16 @@ def export_item(item_id: int):
     consequences = [consequence for component in item.components for consequence in component.consequences]
     max_cia_impact = get_max_cia_impact(consequences)
     ai_identifications = _collect_ai_identifications(item)
-    html_content = render_template(
+    html_content = render_export_template(
         "bia/context_detail.html",
+        as_pdf=pdf_requested(),
         item=item,
         consequence_groups=group_consequences(consequences),
         max_cia_impact=max_cia_impact,
         ai_identifications=ai_identifications,
         can_edit_context=_can_edit_context(item),
         export_mode=True,
-        export_css=_load_export_css(),
+        export_css=load_export_css(),
     )
 
     safe_name = _safe_filename(item.name)
@@ -1810,13 +1810,14 @@ def export_component_inventory():
         db.session.commit()
         return send_file(file_path, as_attachment=True, download_name=filename)
 
-    html_content = render_template(
+    html_content = render_export_template(
         "bia/export_component_inventory.html",
+        as_pdf=pdf_requested(),
         headers=headers,
         rows=rows,
         generated_at=datetime.now(),
         export_mode=True,
-        export_css=_load_export_css(),
+        export_css=load_export_css(),
     )
     filename = f"Component_Inventory_{timestamp}.html"
     log_event(
@@ -1892,8 +1893,9 @@ def export_authentication_overview():
         1 for component in unassigned if authorization_usage[component.id][0]
     )
 
-    html_content = render_template(
+    html_content = render_export_template(
         "bia/export_authentication.html",
+        as_pdf=pdf_requested(),
         groups=groups,
         unassigned=unassigned,
         authorization_usage=authorization_usage,
@@ -1901,7 +1903,7 @@ def export_authentication_overview():
         environment_usage=environment_usage,
         generated_at=datetime.now(),
         export_mode=True,
-        export_css=_load_export_css(),
+        export_css=load_export_css(),
     )
 
     filename = f"Authentication_Overview_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
@@ -1937,12 +1939,13 @@ def export_all_consequences():
                     "max_impacts": _summary_impacts(consequences),
                 }
             )
-        html_content = render_template(
+        html_content = render_export_template(
             "bia/export_consequences_summary.html",
+            as_pdf=pdf_requested(),
             bia_summaries=summaries,
             generated_at=datetime.now(),
             export_mode=True,
-            export_css=_load_export_css(),
+            export_css=load_export_css(),
         )
         filename = f"CIA_Consequences_Summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
     else:
@@ -1954,12 +1957,13 @@ def export_all_consequences():
                 consequence for component in bia.components for consequence in component.consequences
             )
         ]
-        html_content = render_template(
+        html_content = render_export_template(
             "bia/export_all_consequences.html",
+            as_pdf=pdf_requested(),
             consequence_groups=consequence_groups,
             generated_at=datetime.now(),
             export_mode=True,
-            export_css=_load_export_css(),
+            export_css=load_export_css(),
         )
         filename = f"All_CIA_Consequences_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
 
@@ -2043,12 +2047,13 @@ def export_availability_requirements():
                 }
             )
 
-        html_content = render_template(
+        html_content = render_export_template(
             "bia/export_availability_summary.html",
+            as_pdf=pdf_requested(),
             bia_summaries=summaries,
             generated_at=datetime.now(),
             export_mode=True,
-            export_css=_load_export_css(),
+            export_css=load_export_css(),
         )
         filename = f"Availability_Requirements_Summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
     else:
@@ -2064,12 +2069,13 @@ def export_availability_requirements():
                         }
                     )
 
-        html_content = render_template(
+        html_content = render_export_template(
             "bia/export_availability_requirements.html",
+            as_pdf=pdf_requested(),
             requirements=all_requirements,
             generated_at=datetime.now(),
             export_mode=True,
-            export_css=_load_export_css(),
+            export_css=load_export_css(),
         )
         filename = f"Availability_Requirements_Detailed_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
 
@@ -2142,12 +2148,13 @@ def export_all_dependencies():
     try:
         bias = ContextScope.query.filter(ContextScope.is_archived == False).order_by(ContextScope.name).all()
 
-        html_content = render_template(
+        html_content = render_export_template(
             "bia/export_all_dependencies.html",
+            as_pdf=pdf_requested(),
             bias=bias,
             generated_at=datetime.now(),
             export_mode=True,
-            export_css=_load_export_css(),
+            export_css=load_export_css(),
         )
 
         filename = f"BIA_Dependencies_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
@@ -2170,12 +2177,13 @@ def export_all_tiers():
     try:
         bias = ContextScope.query.outerjoin(ContextScope.tier).filter(ContextScope.is_archived == False).order_by(BiaTier.level, ContextScope.name).all()
 
-        html_content = render_template(
+        html_content = render_export_template(
             "bia/export_all_tiers.html",
+            as_pdf=pdf_requested(),
             bias=bias,
             generated_at=datetime.now(),
             export_mode=True,
-            export_css=_load_export_css(),
+            export_css=load_export_css(),
         )
 
         filename = f"BIA_Tiers_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
@@ -2293,21 +2301,14 @@ def _safe_filename(value: str | None) -> str:
     return cleaned.replace(" ", "_") or "bia"
 
 
-def _load_export_css() -> str:
-    """Return the compiled Tailwind CSS so standalone export pages are styled."""
-    css_path = Path(current_app.root_path) / "static" / "css" / "app.css"
-    return css_path.read_text(encoding="utf-8") if css_path.exists() else ""
-
-
 def _send_export_response(html_content: str, base_filename: str):
     """Return *html_content* as an HTML or PDF download.
 
     The output format is controlled by the ``format`` query-string parameter:
-    ``html`` (default) saves the file and sends it; ``pdf`` converts via
-    Playwright and returns a PDF attachment.
+    ``html`` (default) saves the file and sends it; ``pdf`` returns a
+    PDF attachment.
     """
-    export_format = request.args.get("format", "html").lower()
-    if export_format == "pdf":
+    if pdf_requested():
         pdf_filename = base_filename.removesuffix(".html") + ".pdf"
 
         try:
@@ -2324,26 +2325,6 @@ def _send_export_response(html_content: str, base_filename: str):
     file_path = export_folder / base_filename
     file_path.write_text(html_content, encoding="utf-8")
     return send_file(file_path, as_attachment=True, download_name=base_filename)
-
-
-@bp.get("/export/status/<job_id>")
-@login_required
-def export_status(job_id: str):
-    """Poll the status of an async PDF export job."""
-    from ...extensions import get_redis
-
-    try:
-        from rq.job import Job
-
-        job = Job.fetch(job_id, connection=get_redis())
-    except Exception:
-        return jsonify({"status": "not_found"}), 404
-
-    if job.is_finished:
-        return jsonify({"status": "done", "path": job.result})
-    if job.is_failed:
-        return jsonify({"status": "failed"}), 500
-    return jsonify({"status": "pending"})
 
 
 @bp.route("/item/<int:item_id>/copy", methods=["POST"])

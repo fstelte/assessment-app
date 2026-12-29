@@ -1,0 +1,34 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+
+{% set doc = {'eyebrow': 'Business Impact Analysis', 'title': _('bia.export_all_dependencies.title')} %}
+
+{% block body %}
+{% for bia in bias if bia.components %}
+{% call section(toc, bia.name) %}
+<table class="grid">
+  {{ headings([_("bia.export_all_dependencies.table.component"), _("bia.export_all_dependencies.table.dependencies")]) }}
+  <tbody>
+    {% for component in bia.components %}
+    <tr>
+      <td>{{ component.name }}</td>
+      <td>
+        {% for label, value in [
+          (_("bia.export_all_dependencies.deps.it_systems"), component.dependencies_it_systems_applications),
+          (_("bia.export_all_dependencies.deps.equipment"), component.dependencies_equipment),
+          (_("bia.export_all_dependencies.deps.suppliers"), component.dependencies_suppliers),
+          (_("bia.export_all_dependencies.deps.people"), component.dependencies_people),
+          (_("bia.export_all_dependencies.deps.facilities"), component.dependencies_facilities),
+          (_("bia.export_all_dependencies.deps.others"), component.dependencies_others),
+        ] if value %}
+        <p class="eyebrow">{{ label }}</p>
+        <div class="text-block">{{ value }}</div>
+        {% endfor %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endcall %}
+{% endfor %}
+{% endblock %}

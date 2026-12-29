@@ -12,6 +12,7 @@ from flask_login import current_user, login_required
 
 from ...core.audit import log_event
 from ...core.i18n import gettext as _
+from ...core.pdf_export import load_export_css, pdf_requested, render_export_template
 from ...extensions import db
 from ..bia.models import ContextScope
 from . import bp
@@ -41,7 +42,7 @@ from .models import (
     SSPOption,
 )
 from ..bia.utils import get_cia_impact
-from ..bia.routes import _load_export_css, _send_export_response
+from ..bia.routes import _send_export_response
 from .services import (
     build_environment_summary,
     build_poam_risk_rows,
@@ -599,8 +600,9 @@ def export_pdf(ssp_id: int):
     # Threat models linked to this scope
     threat_models = _collect_threat_models(context)
 
-    html_content = render_template(
+    html_content = render_export_template(
         "ssp/print.html",
+        as_pdf=pdf_requested(),
         ssp=ssp,
         context=context,
         effective_cia=effective_cia,
@@ -611,7 +613,7 @@ def export_pdf(ssp_id: int):
         threat_models=threat_models,
         risk_rows=build_poam_risk_rows(context),
         export_mode=True,
-        export_css=_load_export_css(),
+        export_css=load_export_css(),
     )
 
     abbr = context.abbreviation or _safe_filename(context.name)

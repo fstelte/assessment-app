@@ -4,12 +4,44 @@ This guide outlines deployment options for the scaffold application, focusing on
 
 ## Containerised Deployment (Docker Compose)
 
-1. Build image: `docker build -t scaffold-app .`
+1. Build image: `docker build -t scaffold-app -f docker/Dockerfile .`
 2. Configure environment variables in `docker/.env` (copy from `.env.example`).
 3. Start services: `docker compose up -d`.
-4. Run migrations: `docker compose exec web poetry run flask --app scaffold:create_app db upgrade`.
+4. Run migrations: `docker compose exec web flask db upgrade`.
 
 The reference Compose file runs the web application alongside PostgreSQL.
+
+The image has no Poetry. Leave out `poetry run` in commands inside a container.
+
+### The app user and mounted folders
+
+Since 2026.12.5 the `web`, `worker` and `api` containers run as the user `app` (uid and gid
+10001) instead of root. The mounted folders have to belong to that user. **When you upgrade
+from 2026.12.4 or older, change the owner once**, before you start the new version:
+
+```bash
+docker compose --env-file .env.production -f docker/compose.prod.yml run --rm --user 0 web \
+  chown -R 10001:10001 /app/instance /backups /restore /maintenance
+```
+
+- If you skip this, the `web` container stops at start. Its log names the folders and the
+  command. Nothing has been changed at that point.
+- If you mount a folder for the audit log (`AUDIT_LOG_PATH`), add it to the command.
+- The `db-backup` and `db-restore` containers still run as root and can use the folders
+  whoever owns them. So can version 2026.12.4, if you have to go back.
+- On Kubernetes: `runAsUser: 10001`, `runAsGroup: 10001` and `fsGroup: 10001`.
+
+### PDF exports
+
+The app makes PDFs with WeasyPrint. There is no browser in the image. By default the PDFs
+look like the page on screen. For a house style with your own stylesheet, page frame and
+fonts, see [pdf_export.md](pdf_export.md). For a tool PDF
+([Cloud Sovereignty and AI Act](pdf_export.md#the-pdf-of-the-tools)) a visitor has to sign in,
+unless you set `TOOLS_PDF_EXPORT_REQUIRE_LOGIN=false`.
+
+A native installation needs the Pango library and fonts. The Ansible role installs them. By
+hand on Debian or Ubuntu: `apt-get install libpango-1.0-0 libpangoft2-1.0-0
+libharfbuzz-subset0 fontconfig fonts-wqy-zenhei fonts-liberation`.
 
 ### Maintenance Gateway & Fallback Page
 
@@ -27,7 +59,7 @@ The reference Compose file runs the web application alongside PostgreSQL.
 `flask recalculate-residuals` corrects residual risks that no longer match the control self-assessments. The container entrypoint runs it at every start, after `flask db upgrade`, and the Ansible `default_install` role runs it after the migrations. If you run migrations by hand outside the container, run it yourself afterwards:
 
 ```bash
-poetry run flask --app scaffold:create_app recalculate-residuals
+poetry run flask --app scaffold:create_app recalculate-residuals  # in a container: flask recalculate-residuals
 ```
 
 - It prints the number of changed records. The audit log shows which ones: event `residual_recalculated_from_controls` with trigger `{"command": "recalculate-residuals"}`.
@@ -159,7 +191,7 @@ Refer to `docs/authentication.md` for the full end-to-end setup guide, troublesh
 
 - Configure `AUDIT_LOG_PATH` so the web container writes structured JSON audit events to a persistent location (the default resolves to `<BACKUP_DIR>/logs/audit.log` when `BACKUP_DIR` is set).
 - Set `AUDIT_LOG_RETENTION_DAYS` to define the lifespan for both database rows and rotated log files; the background worker enforces this window at the cadence specified by `AUDIT_LOG_PRUNE_INTERVAL_HOURS`.
-- When you need an immediate cleanup (for example before creating a cold backup), run `poetry run flask --app scaffold:create_app audit-retention`. Pass `--retention-days` or `--log-path` to override defaults during the invocation.
+- When you need an immediate cleanup (for example before creating a cold backup), run `poetry run flask --app scaffold:create_app audit-retention` (in a container: `flask audit-retention`). Pass `--retention-days` or `--log-path` to override defaults during the invocation.
 - Extend the automatic ORM listener coverage by supplying a JSON mapping via `AUDIT_LOG_MODEL_EVENTS`—each entry defines the entity name, tracked fields, and operations that should be recorded without manual helper calls. The parser now falls back to Python's standard library JSON loader if Flask's deserialiser is unavailable, suppressing noisy startup warnings in container overlays.
 - The retention helper logs a short summary of deleted rows and removed files whenever it prunes data, making recurring tasks easier to monitor.
 
@@ -189,6 +221,10 @@ Refer to `docs/authentication.md` for the full end-to-end setup guide, troublesh
 - **Uploads fail with a plain `413` page** – The gateway, or a proxy in front of
   it, has a smaller body-size limit than 100 MB. Check `client_max_body_size` in
   the gateway config and the equivalent setting on the upstream proxy.
+- **`web` stops at start with "it cannot write to"** – The mounted folders belong to
+  another user. See [The app user and mounted folders](#the-app-user-and-mounted-folders).
+- **`web` stops at start with a `PDF_EXPORT_` message** – The layout does not exist or the
+  folder is not mounted. See [pdf_export.md](pdf_export.md).
 - **Unexpected password login form** – Set `PASSWORD_LOGIN_ENABLED=false` after
   break-glass tests to return to SSO-only mode.
 

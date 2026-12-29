@@ -1,0 +1,18 @@
+# Proposes newer base images (tag and digest together) and workflow actions as pull
+# requests. Nothing is merged by itself. See docker/README.md, "Base images".
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories:
+      - /docker
+      - /docker/backup
+      - /docker/restore
+    schedule:
+      interval: weekly
+    groups:
+      base-images:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -101,6 +101,12 @@ class Settings:
     api_auth_fail_rate_limit: str = "20/minute"
     api_docs_enabled: bool = True
     api_database_url: str = ""
+    # PDF export (docs/pdf_export.md).
+    pdf_export_layout: str = "screen"
+    pdf_export_custom_dir: str = ""
+    tools_pdf_export_require_login: bool = True
+    tools_pdf_export_rate_limit: str = "6 per minute; 30 per hour"
+    tools_pdf_export_max_bytes: int = 65536
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -194,6 +200,14 @@ class Settings:
             api_auth_fail_rate_limit=os.getenv("API_AUTH_FAIL_RATE_LIMIT", defaults.api_auth_fail_rate_limit),
             api_docs_enabled=_bool_env("API_DOCS_ENABLED", defaults.api_docs_enabled),
             api_database_url=os.getenv("API_DATABASE_URL", defaults.api_database_url),
+            pdf_export_layout=os.getenv("PDF_EXPORT_LAYOUT") or defaults.pdf_export_layout,
+            pdf_export_custom_dir=os.getenv("PDF_EXPORT_CUSTOM_DIR", defaults.pdf_export_custom_dir),
+            tools_pdf_export_require_login=_bool_env(
+                "TOOLS_PDF_EXPORT_REQUIRE_LOGIN",
+                defaults.tools_pdf_export_require_login,
+            ),
+            tools_pdf_export_rate_limit=os.getenv("TOOLS_PDF_EXPORT_RATE_LIMIT") or defaults.tools_pdf_export_rate_limit,
+            tools_pdf_export_max_bytes=_int_env("TOOLS_PDF_EXPORT_MAX_BYTES", defaults.tools_pdf_export_max_bytes),
         )
 
     def flask_config(self) -> dict[str, object]:
@@ -276,6 +290,11 @@ class Settings:
             "API_AUTH_FAIL_RATE_LIMIT": self.api_auth_fail_rate_limit,
             "API_DOCS_ENABLED": self.api_docs_enabled,
             "API_DATABASE_URL": self.api_database_url,
+            "PDF_EXPORT_LAYOUT": self.pdf_export_layout,
+            "PDF_EXPORT_CUSTOM_DIR": self.pdf_export_custom_dir,
+            "TOOLS_PDF_EXPORT_REQUIRE_LOGIN": self.tools_pdf_export_require_login,
+            "TOOLS_PDF_EXPORT_RATE_LIMIT": self.tools_pdf_export_rate_limit,
+            "TOOLS_PDF_EXPORT_MAX_BYTES": self.tools_pdf_export_max_bytes,
         }
 
     def saml_allowed_groups(self) -> List[str]:

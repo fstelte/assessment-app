@@ -6,6 +6,8 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
+    # The source folder is mounted, so run as its owner (Linux: id -u and id -g).
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
     command: flask run --host=0.0.0.0 --port=5000
     environment:
       FLASK_ENV: development
@@ -27,6 +29,7 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
     profiles: ["api"]
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
     command: flask --app "scaffold:create_api_app()" run --host=0.0.0.0 --port=5001
     environment:
       FLASK_ENV: development

@@ -1,0 +1,37 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% set doc = {'eyebrow': 'CMMI', 'title': _('maturity.export.title')} %}
+
+{% block body %}
+{{ metrics([(_('maturity.index.stats.average_maturity'), average_maturity), (_('maturity.index.stats.finished'), assessments_finished)]) }}
+
+{% for control, assessment in controls %}
+{% call section(toc, control.domain ~ ' ' ~ (control.section or '')) %}
+{% if control.description %}<p class="muted">{{ control.description }}</p>{% endif %}
+{% if assessment %}
+{{ facts([
+  (_('maturity.details.status'), assessment.status.name),
+  (_('maturity.details.current_level'), _('maturity.level.' ~ assessment.current_level.name) ~ ' (' ~ assessment.current_level.value ~ ')'),
+]) }}
+{% if assessment.notes %}
+<h3>{{ _('maturity.assessment_notes') }}</h3>
+<div class="text-block">{{ assessment.notes }}</div>
+{% endif %}
+{% for level, requirements in levels.items() if level <= assessment.current_level.value + 1 %}
+<table class="grid compact">
+  {{ headings([_('maturity.level_prefix') ~ ' ' ~ level, '']) }}
+  <tbody>
+    {% for requirement in requirements %}
+    {% set answer = assessment.answers | selectattr('requirement_key', 'equalto', requirement.id) | first %}
+    <tr>
+      <td>{{ _(requirement.text) }}{% if answer and answer.evidence %}<div class="muted">{{ answer.evidence }}</div>{% endif %}</td>
+      <td>{{ _('maturity.compliant') if answer and answer.compliant else _('maturity.not_compliant') }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+{% else %}{{ empty(_('maturity.status.unassessed')) }}{% endif %}
+{% endcall %}
+{% endfor %}
+{% endblock %}

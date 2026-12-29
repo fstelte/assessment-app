@@ -1,0 +1,69 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% set doc = {
+  'eyebrow': 'PASTA Threat Model',
+  'title': model.title,
+  'subtitle': model.description,
+  'meta': ([('Owner', model.owner.email)] if model.owner else [])
+    + [('Created', model.created_at.strftime('%Y-%m-%d') if model.created_at else '—')]
+    + ([('Bootstrapped from', model.bootstrap_source.title)] if model.bootstrap_source else [])
+    + ([('Scope', model.scope)] if model.scope else []),
+} %}
+
+{% block body %}
+{% for stage in model.pasta_stages %}
+{% call section(toc, 'Stage ' ~ stage.display_order ~ ' — ' ~ stage.label) %}
+<p><span class="badge">{{ stage.status.value | replace('_', ' ') | title }}</span></p>
+{% if stage.status.value == 'needs_revalidation' %}
+<div class="note">This stage requires revalidation — earlier-stage content was updated after this stage was completed.</div>
+{% endif %}
+{% if stage.summary %}<p>{{ stage.summary }}</p>{% endif %}
+{% if stage.completion_notes %}<p>Notes: {{ stage.completion_notes }}</p>{% endif %}
+{% if stage.completed_at %}<p class="muted">Completed: {{ stage.completed_at.strftime('%Y-%m-%d') }}</p>{% endif %}
+{% for finding in stage.findings | selectattr('status.value', 'ne', 'archived') %}
+<div class="card">
+  <p class="eyebrow">{{ finding.finding_type.value | replace('_', ' ') }}</p>
+  <h3>{{ finding.title }}</h3>
+  {% if finding.stride_links %}
+  <p>{% for link in finding.stride_links %}<span class="tag">{{ link.stride_category | replace('_', ' ') | title }}</span> {% endfor %}</p>
+  {% endif %}
+  {% if finding.description %}<p>{{ finding.description }}</p>{% endif %}
+  {% if finding.evidence %}<p class="muted">Evidence: {{ finding.evidence }}</p>{% endif %}
+  {% if finding.scenario_links %}
+  <p class="muted">Linked scenarios: {% for link in finding.scenario_links %}{{ link.scenario.title }} ({{ link.link_type }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
+  {% if finding.finding_type.value == 'risk_conclusion' and finding.risk_conclusion %}
+  {% set conclusion = finding.risk_conclusion %}
+  {{ facts([
+    ('Likelihood', conclusion.likelihood_score or '—'),
+    ('Impact', conclusion.impact_score or '—'),
+    ('Overall Score', conclusion.overall_score or '—'),
+    ('Publication State', conclusion.publication_state.value | replace('_', ' ') | title),
+  ] + ([('Risk Workspace ID', conclusion.published_risk_id)] if conclusion.published_risk_id else [])) }}
+  {% if conclusion.publication_state.value == 'needs_revalidation' %}
+  <div class="note">This conclusion is a linked projection of the PASTA source and requires revalidation before the risk workspace entry is considered current.</div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endfor %}
+{% endcall %}
+{% endfor %}
+
+{% if model.scenarios %}
+{% call section(toc, 'Downstream Threat Scenarios') %}
+<table class="grid">
+  {{ headings(['Title', 'STRIDE', 'Risk', 'Status']) }}
+  <tbody>
+    {% for scenario in model.scenarios if scenario.methodology in ('PASTA', 'STRIDE') %}
+    <tr>
+      <td>{{ scenario.title }}</td>
+      <td>{{ scenario.stride_category.value | replace('_', ' ') if scenario.stride_category else '—' }}</td>
+      <td>{% if scenario.risk_level %}{{ impact(scenario.risk_level.value) }}{% else %}—{% endif %}</td>
+      <td>{{ scenario.status.value | replace('_', ' ') if scenario.status else '—' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endcall %}
+{% endif %}
+{% endblock %}

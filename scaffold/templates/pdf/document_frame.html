@@ -1,0 +1,33 @@
+{#
+  What a house style puts around the text. The built-in stylesheet hides .document-frame and
+  .toc; a stylesheet of a deployment can place them, for example in the page margins with
+  position: running() and content: element(). To add an address or a logo, put your own copy
+  of this file in templates/pdf/ of the folder that PDF_EXPORT_CUSTOM_DIR names.
+#}
+{% macro document_frame(kind, title, date, classification=none) %}
+<div class="document-frame">
+  <div class="frame-cover">
+    <p class="frame-kind">{{ kind }}</p>
+    <p class="frame-title">{{ title }}</p>
+  </div>
+  <div class="frame-header">
+    <span class="frame-title">{{ title }}</span>
+  </div>
+  <table class="frame-details">
+    <tr class="frame-date"><th scope="row">{{ _('pdf.print.date') }}</th><td>{{ date }}</td></tr>
+    <tr class="frame-classification"><th scope="row">{{ _('pdf.print.classification') }}</th><td>{{ classification or '—' }}</td></tr>
+    <tr class="frame-page"><th scope="row">{{ _('pdf.print.page') }}</th><td class="page-number"></td></tr>
+  </table>
+</div>
+{% endmacro %}
+
+{% macro table_of_contents(entries) %}
+<nav class="toc">
+  <h2 class="toc-title">{{ _('pdf.print.contents') }}</h2>
+  <ol>
+    {% for entry in entries %}
+    <li><a href="#{{ entry.id }}">{{ entry.title }}</a></li>
+    {% endfor %}
+  </ol>
+</nav>
+{% endmacro %}

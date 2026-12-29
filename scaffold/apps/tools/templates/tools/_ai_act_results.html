@@ -1,0 +1,78 @@
+{# The results on the page and, inside ai_act_export.html, in the PDF. #}
+{% macro fact(label, style='font-size:0.875rem;color:var(--text-secondary);') %}
+      <div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px;">{{ label }}</div>
+        <span {% if style == 'pill' %}class="role-pill"{% else %}style="{{ style }}"{% endif %}>{{ caller() }}</span>
+      </div>
+{% endmacro %}
+    <div class="result-header">
+      <h1>AI Act Assessment: {{ results.app_name }}</h1>
+      <p>Completed on <span>{{ completed_on.day }} {{ completed_on.strftime('%B %Y') }}</span> — based on your answers</p>
+    </div>
+
+    <!-- Classification banner -->
+    <div class="classification-banner {{ results.classification.style }}">
+      <div class="banner-icon">{{ results.classification.icon }}</div>
+      <div>
+        <div class="banner-label">Classification</div>
+        <div class="banner-title">{{ results.classification.title }}</div>
+        <div class="banner-desc">{{ results.classification.description }}</div>
+      </div>
+    </div>
+
+    <div class="results-grid">
+      <!-- Role & Scope -->
+      <div class="result-card">
+        <h3>Your Role &amp; Scope</h3>
+        <div style="display:flex;flex-direction:column;gap:0.75rem;">
+          {% call fact('Application Name', 'font-size:0.95rem;color:var(--text-primary);font-weight:600;') %}📱 {{ results.app_name }}{% endcall %}
+          {% call fact('Your Role', 'pill') %}{{ results.role.icon }} {{ results.role.name }}{% endcall %}
+          {% call fact('Deployment Scope') %}{{ results.scope.icon }} {{ results.scope.name }}{% endcall %}
+          {% call fact('System Type') %}{{ results.system_type.icon }} {{ results.system_type.name }}{% endcall %}
+        </div>
+      </div>
+      <!-- Applicable Articles -->
+      <div class="result-card">
+        <h3>Key Legal References</h3>
+        <div>
+          {% for reference in results.references %}
+          <div style="margin-bottom:0.5rem;">
+            <a href="{{ reference.url }}" target="_blank" class="ref-tag">📎 {{ reference.article }}</a>
+            <span style="font-size:0.8rem;color:var(--text-secondary);margin-left:6px;">{{ reference.description }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Obligations -->
+    <div class="result-card" style="margin-bottom:1.5rem;">
+      <h3>Applicable Obligations</h3>
+      <ul class="obligation-list">
+        {% for obligation in results.obligations %}
+        <li class="{{ obligation.level }}">
+          <span class="ob-icon">{{ obligation.icon }}</span>
+          <span>{{ obligation.text }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <!-- Q&A Summary -->
+    <div class="result-card" style="margin-bottom:1.5rem;">
+      <h3>Assessment Summary — Your Answers</h3>
+      <div class="qa-table">
+        {% for row in results.rows %}
+        <div class="qa-row">
+          <div class="qa-q">{{ row.question }}</div>
+          <div class="qa-a">{{ row.answer }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="info-box" style="margin-bottom:1rem;">
+      <span class="icon">⚖️</span>
+      <span>This assessment is for informational purposes only and does not constitute legal advice. The full text of the AI Act is available at <strong>ai-act-law.eu</strong>. Requirements and obligations for high-risk AI systems apply 3 years after entry into force (from 2 August 2027). Please consult qualified legal counsel for definitive compliance guidance.</span>
+    </div>

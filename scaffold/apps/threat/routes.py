@@ -20,6 +20,7 @@ from flask_login import current_user, login_required
 
 from ...core.audit import log_event
 from ...core.i18n import gettext as _
+from ...core.pdf_export import html_to_pdf_bytes, render_export_template
 from ...extensions import db
 from ..bia.models import Component as BiaComponent, ContextScope
 from ..csa.models import Control
@@ -1191,8 +1192,9 @@ def export_pdf(model_id: int):
     model = _get_model_or_404(model_id)
     theme = "dark" if not (current_user.is_authenticated and current_user.theme_preference == "light") else "light"
     template = "threat/pasta_export_report.html" if model.is_pasta else "threat/export_report.html"
-    html = render_template(
+    html = render_export_template(
         template,
+        as_pdf=True,
         model=model,
         export_mode=True,
         theme=theme,
@@ -1201,8 +1203,6 @@ def export_pdf(model_id: int):
         ScenarioStatus=ScenarioStatus,
         PastaStageStatus=PastaStageStatus,
     )
-    from ...core.pdf_export import html_to_pdf_bytes
-
     pdf_bytes = html_to_pdf_bytes(html)
     response = make_response(pdf_bytes)
     response.headers["Content-Type"] = "application/pdf"
@@ -1229,8 +1229,9 @@ def request_pdf_export(model_id: int):
 
     model = _get_model_or_404(model_id)
     theme = "dark" if not (current_user.is_authenticated and current_user.theme_preference == "light") else "light"
-    html = render_template(
+    html = render_export_template(
         "threat/export_report.html",
+        as_pdf=True,
         model=model,
         export_mode=True,
         theme=theme,
@@ -1256,8 +1257,6 @@ def request_pdf_export(model_id: int):
         return jsonify({"job_id": job.id}), 202
 
     # Synchronous fallback when Redis/RQ is not configured
-    from ...core.pdf_export import html_to_pdf_bytes
-
     pdf_bytes = html_to_pdf_bytes(html)
     response = make_response(pdf_bytes)
     response.headers["Content-Type"] = "application/pdf"

@@ -3240,6 +3240,22 @@
     }
   },
   "incident": {
+    "export_scenario": {
+      "empty": {
+        "immediate_actions": "Geen directe acties vastgelegd.",
+        "contacts": "Geen contactpersonen vastgelegd.",
+        "none_defined": "Niets vastgelegd."
+      },
+      "labels": {
+        "component": "Component",
+        "description": "Beschrijving van het scenario",
+        "rto": "Hersteltijd (RTO)",
+        "rpo": "Herstelpunt (RPO)",
+        "alternatives": "Alternatieven / terugval",
+        "manual_procedures": "Handmatige procedures",
+        "generated_on": "Gemaakt op"
+      }
+    },
     "navigation": {
       "label": "Incident Respons"
     },
@@ -3285,7 +3301,21 @@
       }
     }
   },
+  "pdf": {
+    "print": {
+      "classification": "Classificatie",
+      "contents": "Inhoud",
+      "date": "Datum",
+      "last_update": "Laatst bijgewerkt",
+      "page": "Bladnummer"
+    }
+  },
   "tools": {
+    "results": {
+      "failed": "De resultaten konden niet worden bepaald. Laad de pagina opnieuw en probeer het nog eens.",
+      "login_hint": "Om de resultaten als PDF te exporteren moet je aangemeld zijn. Doe dat voordat je begint: je antwoorden worden niet bewaard.",
+      "login_link": "Aanmelden"
+    },
     "nav": {
       "overview": "Overzicht",
       "cvss_calculator": "CVSS Calculator",

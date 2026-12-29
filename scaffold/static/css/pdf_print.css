@@ -1,0 +1,79 @@
+/* Built-in stylesheet of the print layout (PDF_EXPORT_LAYOUT=print): A4 with page numbers.
+   A deployment can replace this file; docs/pdf_export.md describes the classes. */
+
+@page {
+  size: A4;
+  margin: 18mm 16mm 20mm;
+  @top-left { content: string(document-kind); font: 8pt "Liberation Sans", Arial, sans-serif; color: #64748b; }
+  @top-right { content: string(document-title); font: 8pt "Liberation Sans", Arial, sans-serif; color: #64748b; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "Liberation Sans", Arial, sans-serif; color: #64748b; }
+}
+@page :first {
+  @top-left { content: none; }
+  @top-right { content: none; }
+}
+@page wide { size: A4 landscape; }
+
+html { font: 9.5pt/1.45 "Liberation Sans", Arial, sans-serif; color: #1e293b; }
+body, h1, h2, h3, h4, p, ul, ol { margin: 0; padding: 0; }
+a { color: inherit; text-decoration: none; }
+
+/* A house style places these; without one they are not shown. */
+.document-frame, .toc { display: none; }
+
+/* Heading of the document */
+.doc-head { border-bottom: 2pt solid #e8762b; margin-bottom: 7mm; padding-bottom: 4mm; }
+.doc-title { font-size: 20pt; line-height: 1.2; string-set: document-title content(); }
+.doc-head .eyebrow { string-set: document-kind content(); }
+.subtitle { color: #475569; font-size: 11pt; margin-top: 1mm; }
+.eyebrow { color: #64748b; font-size: 8pt; letter-spacing: .05em; text-transform: uppercase; }
+.doc-tags { margin-top: 2.5mm; }
+.doc-meta { margin-top: 3mm; width: auto; }
+
+/* Sections */
+main > .metrics, main > p { margin-bottom: 6mm; }
+.section { margin-bottom: 7mm; }
+.section-head { border-bottom: .5pt solid #cbd5e1; break-after: avoid; font-size: 13pt; margin-bottom: 2.5mm; padding-bottom: 1mm; }
+h3 { break-after: avoid; font-size: 10.5pt; margin: 3mm 0 1mm; }
+.section-body > * + * { margin-top: 2.5mm; }
+.section-body ul { padding-left: 5mm; }
+.wide { page: wide; }
+
+/* Tables */
+table { border-collapse: collapse; width: 100%; }
+th { font-weight: 600; text-align: left; }
+th, td { overflow-wrap: break-word; padding: 1.2mm 2mm; vertical-align: top; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+.grid thead th { background: #f1f5f9; border-bottom: .75pt solid #94a3b8; font-size: 8pt; }
+.grid tbody td { border-bottom: .5pt solid #e2e8f0; }
+.compact { font-size: 8pt; }
+.compact th, .compact td { padding: .9mm 1.3mm; }
+.kv th { color: #64748b; font-weight: normal; width: 45mm; }
+.kv th, .kv td { padding: .6mm 3mm .6mm 0; }
+
+/* Labels */
+.tag, .badge, .impact {
+  border: .5pt solid #cbd5e1; border-radius: 2mm; display: inline-block;
+  font-size: 7.5pt; line-height: 1.3; padding: .4mm 1.8mm;
+}
+.impact { background: #f1f5f9; border-color: transparent; text-transform: capitalize; }
+.impact[data-impact=catastrophic], .impact[data-impact=critical], .impact[data-impact=prohibited] { background: #be123c; color: #fff; }
+.impact[data-impact=major], .impact[data-impact=high], .impact[data-impact=high-risk] { background: #fb923c; color: #431407; }
+.impact[data-impact=moderate], .impact[data-impact=medium] { background: #fcd34d; color: #451a03; }
+.impact[data-impact=minor], .impact[data-impact=insignificant], .impact[data-impact=low] { background: #a7f3d0; color: #064e3b; }
+
+/* Blocks */
+.metrics { display: flex; gap: 3mm; }
+.metrics .card { flex: 1; text-align: center; }
+.metric { font-size: 15pt; font-weight: 600; }
+.card { border: .5pt solid #cbd5e1; border-radius: 1.5mm; break-inside: avoid; padding: 2.5mm 3mm; }
+.card h3 { margin-top: 0; }
+.qa { margin-top: 3.5mm; }
+.qa h3 { margin-top: 0; }
+.answer { background: #f8fafc; border-left: 1.5pt solid #cbd5e1; margin: 1mm 0; padding: 1.5mm 2.5mm; }
+.answer, .text-block { overflow-wrap: break-word; white-space: pre-wrap; }
+.note { background: #f8fafc; border: .5pt solid #cbd5e1; border-radius: 1.5mm; color: #475569; font-size: 8.5pt; padding: 2mm 3mm; }
+.muted { color: #64748b; }
+.small { font-size: 8pt; }
+.radar { display: block; margin: 0 auto; }

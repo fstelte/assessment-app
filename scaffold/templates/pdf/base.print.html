@@ -1,0 +1,49 @@
+{#
+  The frame of every PDF in the print layout (PDF_EXPORT_LAYOUT=print). See docs/pdf_export.md.
+
+  A template that extends this one sets `doc` and fills the block `body`:
+    doc.eyebrow         kind of document
+    doc.title           name of what the document is about
+    doc.subtitle        optional line under the title
+    doc.classification  optional information label
+    doc.tags            optional list of short labels
+    doc.meta            optional list of (label, value)
+  In the block, `toc` collects the sections: call section(toc, "Title") ... endcall
+#}
+{% from "pdf/document_frame.html" import document_frame, table_of_contents with context %}
+{% set toc = [] %}
+{% set content %}{% block body scoped %}{% endblock %}{% endset %}
+{% set date = export_date.strftime('%Y-%m-%d') %}
+<!doctype html>
+<html lang="{{ current_locale or 'en' }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="pdf-layout" content="print">
+    <title>{{ doc.eyebrow }} — {{ doc.title }}</title>
+    <style>{{ print_css | safe }}</style>
+  </head>
+  <body>
+    {{ document_frame(kind=doc.eyebrow, title=doc.title, date=date, classification=doc.classification) }}
+    <header class="doc-head">
+      <p class="eyebrow">{{ doc.eyebrow }}</p>
+      <h1 class="doc-title">{{ doc.title }}</h1>
+      {% if doc.subtitle %}<p class="subtitle">{{ doc.subtitle }}</p>{% endif %}
+      {% if doc.tags or doc.classification %}
+      <p class="doc-tags">
+        {% for tag in doc.tags or [] %}<span class="tag">{{ tag }}</span> {% endfor %}
+        {% if doc.classification %}<span class="tag tag-classification">{{ doc.classification }}</span>{% endif %}
+      </p>
+      {% endif %}
+      <table class="kv doc-meta">
+        <tr><th scope="row">{{ _('pdf.print.date') }}</th><td>{{ date }}</td></tr>
+        {% for label, value in doc.meta or [] %}
+        <tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>
+        {% endfor %}
+      </table>
+    </header>
+    {{ table_of_contents(toc) }}
+    <main>
+      {{ content }}
+    </main>
+  </body>
+</html>

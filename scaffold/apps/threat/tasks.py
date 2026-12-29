@@ -10,7 +10,7 @@ def generate_pdf_task(model_id: int, html_content: str) -> str:
     model_id:
         Threat model identifier (used to name the output file).
     html_content:
-        Fully rendered HTML string (including inlined CSS) ready for Playwright.
+        Fully rendered HTML string (including inlined CSS).
 
     Returns
     -------

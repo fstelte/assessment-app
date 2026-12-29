@@ -3170,6 +3170,22 @@
     }
   },
   "incident": {
+    "export_scenario": {
+      "empty": {
+        "immediate_actions": "No immediate actions defined.",
+        "contacts": "No contacts defined.",
+        "none_defined": "None defined."
+      },
+      "labels": {
+        "component": "Component",
+        "description": "Scenario Description",
+        "rto": "Recovery time (RTO)",
+        "rpo": "Recovery point (RPO)",
+        "alternatives": "Alternatives / Fallback",
+        "manual_procedures": "Manual Procedures",
+        "generated_on": "Generated on"
+      }
+    },
     "navigation": {
       "label": "Incident Response"
     },
@@ -3215,7 +3231,21 @@
       }
     }
   },
+  "pdf": {
+    "print": {
+      "classification": "Classification",
+      "contents": "Contents",
+      "date": "Date",
+      "last_update": "Last update",
+      "page": "Page"
+    }
+  },
   "tools": {
+    "results": {
+      "failed": "The results could not be worked out. Reload the page and try again.",
+      "login_hint": "Exporting the results as a PDF requires signing in. Do so before you start: your answers are not saved.",
+      "login_link": "Sign in"
+    },
     "nav": {
       "overview": "Overview",
       "cvss_calculator": "CVSS Calculator",

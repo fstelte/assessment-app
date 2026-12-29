@@ -1,0 +1,152 @@
+{% extends "pdf/base.print.html" %}
+{% from "pdf/parts.html" import empty, facts, headings, impact, metrics, section %}
+{% from "bia/_recovery_marker.html" import recovery_marker with context %}
+{% set labels = item.components | map(attribute='info_label') | select | sort(attribute='severity', reverse=True) %}
+{% set classification = labels[0].get_label() if labels else none %}
+{% set doc = {
+  'eyebrow': 'Business Impact Analysis',
+  'title': item.name,
+  'classification': classification,
+  'tags': ([item.tier.get_label()] if item.tier else []) + ([_('bia.archived.badge')] if item.is_archived else []),
+  'meta': [
+    (_('bia.context_detail.roles.responsible'), item.responsible or '–'),
+    (_('pdf.print.last_update'), item.last_update or '–'),
+    (_('bia.context_detail.sections.components'), item.components | length),
+  ],
+} %}
+
+{% block body %}
+{{ metrics([
+  ('Confidentiality', impact(max_cia_impact.get('confidentiality'))),
+  ('Integrity', impact(max_cia_impact.get('integrity'))),
+  ('Availability', impact(max_cia_impact.get('availability'))),
+]) }}
+
+{% if item.summary and item.summary.content %}
+{% call section(toc, _('bia.context_detail.tabs.summary')) %}
+<div class="text-block">{{ item.summary.content }}</div>
+{% endcall %}
+{% endif %}
+
+{% if item.mission_critical or item.scope_description %}
+{% call section(toc, 'Mission & Scope') %}
+{% if item.mission_critical %}
+<h3>Mission Criticality</h3>
+<div class="text-block">{{ item.mission_critical }}</div>
+{% endif %}
+{% if item.scope_description %}
+<h3>Scope</h3>
+<div class="text-block">{{ item.scope_description }}</div>
+{% endif %}
+{% endcall %}
+{% endif %}
+
+{% call section(toc, _('bia.context_detail.sections.components')) %}
+{% if item.components %}
+<table class="grid compact">
+  {{ headings(['Name', _('bia.components.table.tier'), _('bia.components.labels.information_type'), 'Owner', 'Users', 'Consequences', _('bia.components.table.headers.environments'), 'AI']) }}
+  <tbody>
+    {% for component in item.components %}
+    {% set ai_record = ai_identifications.get(component.id) %}
+    <tr>
+      <td>{{ component.name }}</td>
+      <td>{{ component.effective_tier.get_label() if component.effective_tier else '—' }}</td>
+      <td>{{ component.info_label.get_label() if component.info_label else '—' }}</td>
+      <td>{{ component.info_owner or 'Not set' }}</td>
+      <td>{{ component.user_type or 'Not set' }}</td>
+      <td>{{ component.consequences | consequence_groups | length }}</td>
+      <td>
+        {% for environment_type in bia_environment_types %}
+        {% set assignment = bia_component_environment(component, environment_type) %}
+        <div>{{ bia_environment_label(environment_type) }}: {% if assignment and assignment.is_enabled %}{{ bia_environment_authentication(assignment) or _('bia.components.environments.badge_no_auth') }}{% else %}{{ _('bia.components.environments.badge_not_used') }}{% endif %}</div>
+        {% endfor %}
+      </td>
+      <td>{{ ai_record.category or 'No AI' if ai_record else 'No AI' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty('No components linked yet.') }}{% endif %}
+{% endcall %}
+
+{% call section(toc, _('bia.context_detail.sections.availability')) %}
+{% if item.components %}
+<table class="grid">
+  {{ headings(['Component', 'MTD', 'RTO', 'RPO', 'MAMSL']) }}
+  <tbody>
+    {% for component in item.components %}
+    {% set availability = component.availability_requirement %}
+    <tr>
+      <td>{{ component.name }}</td>
+      <td>{{ availability.mtd if availability else '–' }}</td>
+      <td>{{ component.effective_rto or '–' }}{{ recovery_marker(component, 'rto', plain=True) }}</td>
+      <td>{{ component.effective_rpo or '–' }}{{ recovery_marker(component, 'rpo', plain=True) }}</td>
+      <td>{{ availability.masl if availability else '–' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty('No availability requirements captured yet.') }}{% endif %}
+{% endcall %}
+
+{% call section(toc, _('bia.context_detail.sections.dependencies')) %}
+{% if item.components %}
+<table class="grid compact">
+  {{ headings(['Component', 'IT Systems', 'Equipment', 'Suppliers', 'People', 'Facilities', 'Others']) }}
+  <tbody>
+    {% for component in item.components %}
+    <tr>
+      <td>{{ component.name }}</td>
+      <td>{{ component.dependencies_it_systems_applications or '–' }}</td>
+      <td>{{ component.dependencies_equipment or '–' }}</td>
+      <td>{{ component.dependencies_suppliers or '–' }}</td>
+      <td>{{ component.dependencies_people or '–' }}</td>
+      <td>{{ component.dependencies_facilities or '–' }}</td>
+      <td>{{ component.dependencies_others or '–' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty('No components to show dependencies for.') }}{% endif %}
+{% endcall %}
+
+{% call section(toc, _('bia.context_detail.sections.consequences')) %}
+{% if consequence_groups %}
+<table class="grid">
+  {{ headings([_('bia.manage_consequences.table.component'), _('bia.manage_consequences.table.security_property'), _('bia.manage_consequences.table.categories'), _('bia.view_consequences.table.worst_case'), _('bia.view_consequences.table.realistic_case')]) }}
+  <tbody>
+    {% for group in consequence_groups %}
+    <tr>
+      <td>{{ group.component.name }}</td>
+      <td>{{ _('bia.export_item.cia.' ~ group.security_property) if group.security_property else _('bia.manage_consequences.empty.not_set') }}</td>
+      <td>{{ group.categories | map('consequence_category') | join(', ') or _('bia.manage_consequences.empty.not_set') }}</td>
+      <td>{{ impact(group.worstcase) }}</td>
+      <td>{{ impact(group.realisticcase) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}{{ empty('No consequences recorded yet.') }}{% endif %}
+{% endcall %}
+
+{% call section(toc, _('bia.context_detail.sections.roles')) %}
+{{ facts([
+  (_('bia.context_detail.roles.responsible'), item.responsible or '–'),
+  (_('bia.context_detail.roles.coordinator'), item.coordinator or '–'),
+  (_('bia.context_detail.roles.project_leader'), item.project_leader or '–'),
+  (_('bia.context_detail.roles.product_owner'), item.product_owner or '–'),
+  (_('bia.context_detail.roles.risk_owner'), item.risk_owner or '–'),
+  (_('bia.context_detail.roles.technical_administrator'), item.technical_administrator or '–'),
+  (_('bia.context_detail.roles.security_manager'), item.security_manager or '–'),
+  (_('bia.context_detail.roles.incident_contact'), item.incident_contact or '–'),
+]) }}
+{% endcall %}
+
+{% call section(toc, 'Risk Assessment') %}
+{{ facts([
+  ('Process', 'Yes' if item.risk_assessment_process else 'No'),
+  ('People', 'Yes' if item.risk_assessment_human else 'No'),
+  ('Technical', 'Yes' if item.risk_assessment_technological else 'No'),
+]) }}
+{% endcall %}
+{% endblock %}
